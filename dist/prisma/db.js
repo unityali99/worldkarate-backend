@@ -6,14 +6,23 @@ const adapter_pg_1 = require("@prisma/adapter-pg");
 const client_1 = require("@prisma/client");
 const rawUrl = process.env.DATABASE_URL || "";
 const connectionString = rawUrl.includes("?") ? rawUrl.split("?")[0] : rawUrl;
+let isLocalHost = false;
+let sslMode = null;
+if (rawUrl) {
+    try {
+        const parsed = new URL(rawUrl);
+        isLocalHost =
+            parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+        sslMode = parsed.searchParams.get("sslmode");
+    }
+    catch (_b) {
+        // Ignore parse errors (e.g. empty or placeholder URL in offline tests).
+    }
+}
+const useSsl = sslMode !== "disable" && (!isLocalHost || sslMode === "require");
 // The adapter owns its own `pg` copy, so a `pg.Pool` created here fails its
 // `instanceof` check and silently falls back to localhost. Pass the pool config instead.
-const adapter = new adapter_pg_1.PrismaPg({
-    connectionString,
-    ssl: {
-        rejectUnauthorized: false,
-    },
-});
+const adapter = new adapter_pg_1.PrismaPg(Object.assign({ connectionString }, (useSsl ? { ssl: { rejectUnauthorized: false } } : {})));
 const prismaClientSingleton = () => {
     return new client_1.PrismaClient({ adapter });
 };
