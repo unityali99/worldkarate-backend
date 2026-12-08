@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "dev": "cross-env ENV_MODE=development nodemon app.ts",
+    "dev": "doppler run --project worldkarate-backend --config dev_personal -- cross-env ENV_MODE=development nodemon app.ts",
+    "dev:local": "cross-env ENV_MODE=development nodemon app.ts",
     "start": "cross-env ENV_MODE=production node dist/app.js",
     "build": "npx tsc",
     "postinstall": "npx prisma generate",
