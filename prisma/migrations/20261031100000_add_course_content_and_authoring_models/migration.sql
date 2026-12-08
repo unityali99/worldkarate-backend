@@ -49,6 +49,7 @@ CREATE TABLE "LessonKey" (
     "lessonId" INTEGER NOT NULL,
     "wrappedKey" BYTEA NOT NULL,
     "iv" BYTEA NOT NULL,
+    "authTag" BYTEA NOT NULL,
     "algorithm" TEXT NOT NULL DEFAULT 'aes-256-gcm',
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -113,10 +114,10 @@ CREATE TABLE "InstructorProfile" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Section_courseId_position_key" ON "Section"("courseId", "position");
+CREATE INDEX "Section_courseId_position_idx" ON "Section"("courseId", "position");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Lesson_sectionId_position_key" ON "Lesson"("sectionId", "position");
+CREATE INDEX "Lesson_sectionId_position_idx" ON "Lesson"("sectionId", "position");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "LessonKey_lessonId_key" ON "LessonKey"("lessonId");

@@ -113,14 +113,14 @@ model Section {
   title       String
   description String?
   coverImg    String? // storage path, e.g. media/12/section-3.jpg
-  position    Int // ordering inside the course, unique per course
+  position    Int // ordering inside the course
   deletedAt   DateTime?
   lessons     Lesson[]
   blocks      ContentBlock[]
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
-  @@unique([courseId, position])
+  @@index([courseId, position])
 }
 
 enum LessonProcessState {
@@ -140,7 +140,7 @@ model Lesson {
   title           String
   description     String?
   coverImg        String? // doubles as the video thumbnail
-  position        Int // ordering inside the section, unique per section
+  position        Int // ordering inside the section
   durationSec     Int                @default(0) // from ffprobe at publish time
   assetPrefix     String? // storage prefix, e.g. hls/12/7/a8f3c1d2. Null until the packaged files are uploaded
   masterKey       String? // storage path of the uploaded raw original video in the private bucket
@@ -155,7 +155,7 @@ model Lesson {
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
 
-  @@unique([sectionId, position])
+  @@index([sectionId, position])
   @@index([processState])
 }
 
@@ -168,6 +168,7 @@ model LessonKey {
   lessonId   Int      @unique
   wrappedKey Bytes // the 16-byte HLS key, encrypted at rest
   iv         Bytes // nonce used by the wrapping algorithm
+  authTag    Bytes // 16-byte GCM authentication tag
   algorithm  String   @default("aes-256-gcm") // wrapping algorithm, not the video cipher
   createdAt  DateTime @default(now())
 }
