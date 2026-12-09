@@ -98,6 +98,46 @@ class PlaybackRepository {
             });
         });
     }
+    /**
+     * Loads lesson playback metadata together with its wrapped LessonKey row.
+     * Only used by the authenticated key delivery endpoint.
+     */
+    static findLessonKeyForPlayback(lessonId) {
+        return __awaiter(this, void 0, void 0, function* () {
+            return db_1.default.lesson.findUnique({
+                where: { id: lessonId },
+                select: {
+                    id: true,
+                    isPreview: true,
+                    processState: true,
+                    assetPrefix: true,
+                    deletedAt: true,
+                    key: {
+                        select: {
+                            wrappedKey: true,
+                            iv: true,
+                            authTag: true,
+                            algorithm: true,
+                        },
+                    },
+                    section: {
+                        select: {
+                            deletedAt: true,
+                            courseId: true,
+                            course: {
+                                select: {
+                                    id: true,
+                                    publishedAt: true,
+                                    deletedAt: true,
+                                    instructorId: true,
+                                },
+                            },
+                        },
+                    },
+                },
+            });
+        });
+    }
 }
 exports.PlaybackRepository = PlaybackRepository;
 //# sourceMappingURL=playback.repository.js.map

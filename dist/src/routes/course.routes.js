@@ -19,6 +19,8 @@ router.get("/fetch-course/:courseId", (0, asyncHandler_1.asyncHandler)(course_co
 // Course outline & protected video playback ticket
 router.get("/course/:id/outline", optionalAuthorization_1.optionalAuthorization, (0, asyncHandler_1.asyncHandler)(playback_controller_1.PlaybackController.getOutline));
 router.get("/course/:id/lesson/:lessonId/playback", optionalAuthorization_1.optionalAuthorization, (0, asyncHandler_1.asyncHandler)(playback_controller_1.PlaybackController.getPlayback));
+router.get("/course/:id/lesson/:lessonId/manifest", (0, asyncHandler_1.asyncHandler)(playback_controller_1.PlaybackController.getManifest));
+router.get("/course/:id/lesson/:lessonId/key", (0, asyncHandler_1.asyncHandler)(playback_controller_1.PlaybackController.getKey));
 // Admin course management
 router.post("/create-course", authorization_1.authorization, adminAuth_1.adminAuth, (0, validate_1.validate)(Course_1.default), (0, asyncHandler_1.asyncHandler)(course_controller_1.CourseController.create));
 router.delete("/delete-course/:courseId", authorization_1.authorization, adminAuth_1.adminAuth, (0, asyncHandler_1.asyncHandler)(course_controller_1.CourseController.delete));

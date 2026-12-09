@@ -25,6 +25,14 @@ router.get(
   optionalAuthorization,
   asyncHandler(PlaybackController.getPlayback),
 );
+router.get(
+  "/course/:id/lesson/:lessonId/manifest",
+  asyncHandler(PlaybackController.getManifest),
+);
+router.get(
+  "/course/:id/lesson/:lessonId/key",
+  asyncHandler(PlaybackController.getKey),
+);
 
 // Admin course management
 router.post(

@@ -1,0 +1,253 @@
+import crypto from "crypto";
+
+const DEFAULT_REGION = "ir-central1";
+const DEFAULT_SEGMENT_TTL_SEC = 600;
+const FETCH_TIMEOUT_MS = 10_000;
+
+interface StorageConfig {
+  endpoint: string;
+  region: string;
+  bucket: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  segmentUrlTtlSeconds: number;
+}
+
+function getStorageConfig(): StorageConfig {
+  const endpoint = process.env.STORAGE_ENDPOINT?.trim().replace(/\/+$/, "");
+  const bucket = process.env.STORAGE_BUCKET?.trim();
+  const accessKeyId = process.env.STORAGE_ACCESS_KEY_ID?.trim();
+  const secretAccessKey = process.env.STORAGE_SECRET_ACCESS_KEY?.trim();
+  const region = process.env.STORAGE_REGION?.trim() || DEFAULT_REGION;
+
+  if (!endpoint || !bucket || !accessKeyId || !secretAccessKey) {
+    throw new Error("Arvan S3 storage environment variables are not configured");
+  }
+
+  const rawTtl = process.env.STORAGE_SEGMENT_URL_TTL_SECONDS;
+  const parsedTtl = rawTtl ? Number(rawTtl) : DEFAULT_SEGMENT_TTL_SEC;
+  const segmentUrlTtlSeconds =
+    Number.isInteger(parsedTtl) && parsedTtl > 0
+      ? parsedTtl
+      : DEFAULT_SEGMENT_TTL_SEC;
+
+  return {
+    endpoint,
+    region,
+    bucket,
+    accessKeyId,
+    secretAccessKey,
+    segmentUrlTtlSeconds,
+  };
+}
+
+function encodeRfc3986(value: string): string {
+  return encodeURIComponent(value).replace(
+    /[!'()*]/g,
+    (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
+function encodeObjectKey(objectKey: string): string {
+  const trimmed = objectKey.replace(/^\/+/, "");
+  if (!trimmed) {
+    throw new Error("Object key must not be empty");
+  }
+  return trimmed.split("/").map(encodeRfc3986).join("/");
+}
+
+function sha256Hex(data: string): string {
+  return crypto.createHash("sha256").update(data).digest("hex");
+}
+
+function hmacSha256(key: Buffer | string, data: string): Buffer {
+  return crypto.createHmac("sha256", key).update(data).digest();
+}
+
+function deriveSigningKey(
+  secretAccessKey: string,
+  dateStamp: string,
+  region: string,
+): Buffer {
+  const kDate = hmacSha256(`AWS4${secretAccessKey}`, dateStamp);
+  const kRegion = hmacSha256(kDate, region);
+  const kService = hmacSha256(kRegion, "s3");
+  return hmacSha256(kService, "aws4_request");
+}
+
+function formatAmzDate(now: Date): { amzDate: string; dateStamp: string } {
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
+  return { amzDate, dateStamp: amzDate.slice(0, 8) };
+}
+
+/**
+ * Creates a path-style AWS SigV4 pre-signed GET URL for an object in the
+ * private Arvan S3 bucket.
+ */
+export function createPresignedGetUrl(
+  objectKey: string,
+  ttlSec?: number,
+  now = new Date(),
+): string {
+  const cfg = getStorageConfig();
+  const expiresIn =
+    ttlSec !== undefined && Number.isInteger(ttlSec) && ttlSec > 0
+      ? ttlSec
+      : cfg.segmentUrlTtlSeconds;
+
+  const encodedKey = encodeObjectKey(objectKey);
+  const baseUrl = new URL(cfg.endpoint);
+  const basePath = baseUrl.pathname.replace(/\/+$/, "");
+  const canonicalUri = `${basePath}/${encodeRfc3986(cfg.bucket)}/${encodedKey}`;
+
+  const { amzDate, dateStamp } = formatAmzDate(now);
+  const credentialScope = `${dateStamp}/${cfg.region}/s3/aws4_request`;
+
+  const queryParams: Array<[string, string]> = [
+    ["X-Amz-Algorithm", "AWS4-HMAC-SHA256"],
+    ["X-Amz-Credential", `${cfg.accessKeyId}/${credentialScope}`],
+    ["X-Amz-Date", amzDate],
+    ["X-Amz-Expires", String(expiresIn)],
+    ["X-Amz-SignedHeaders", "host"],
+  ];
+
+  const canonicalQuery = queryParams
+    .map(([k, v]) => `${encodeRfc3986(k)}=${encodeRfc3986(v)}`)
+    .join("&");
+
+  const canonicalHeaders = `host:${baseUrl.host}\n`;
+  const canonicalRequest = [
+    "GET",
+    canonicalUri,
+    canonicalQuery,
+    canonicalHeaders,
+    "host",
+    "UNSIGNED-PAYLOAD",
+  ].join("\n");
+
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    credentialScope,
+    sha256Hex(canonicalRequest),
+  ].join("\n");
+
+  const signingKey = deriveSigningKey(cfg.secretAccessKey, dateStamp, cfg.region);
+  const signature = hmacSha256(signingKey, stringToSign).toString("hex");
+
+  return `${baseUrl.origin}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
+}
+
+/**
+ * Fetches a UTF-8 text object (such as master.m3u8) from the private Arvan S3
+ * bucket using SigV4 Authorization headers. Returns null when not found (404).
+ */
+export async function getPrivateObjectText(
+  objectKey: string,
+): Promise<string | null> {
+  const cfg = getStorageConfig();
+  const encodedKey = encodeObjectKey(objectKey);
+  const baseUrl = new URL(cfg.endpoint);
+  const basePath = baseUrl.pathname.replace(/\/+$/, "");
+  const canonicalUri = `${basePath}/${encodeRfc3986(cfg.bucket)}/${encodedKey}`;
+
+  const { amzDate, dateStamp } = formatAmzDate(new Date());
+  const payloadHash = sha256Hex("");
+  const credentialScope = `${dateStamp}/${cfg.region}/s3/aws4_request`;
+
+  const canonicalHeaders =
+    `host:${baseUrl.host}\n` +
+    `x-amz-content-sha256:${payloadHash}\n` +
+    `x-amz-date:${amzDate}\n`;
+  const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+
+  const canonicalRequest = [
+    "GET",
+    canonicalUri,
+    "",
+    canonicalHeaders,
+    signedHeaders,
+    payloadHash,
+  ].join("\n");
+
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    credentialScope,
+    sha256Hex(canonicalRequest),
+  ].join("\n");
+
+  const signingKey = deriveSigningKey(cfg.secretAccessKey, dateStamp, cfg.region);
+  const signature = hmacSha256(signingKey, stringToSign).toString("hex");
+  const authorization =
+    `AWS4-HMAC-SHA256 Credential=${cfg.accessKeyId}/${credentialScope}, ` +
+    `SignedHeaders=${signedHeaders}, Signature=${signature}`;
+
+  const res = await fetch(`${baseUrl.origin}${canonicalUri}`, {
+    method: "GET",
+    headers: {
+      "x-amz-date": amzDate,
+      "x-amz-content-sha256": payloadHash,
+      Authorization: authorization,
+    },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+
+  if (res.status === 404) {
+    return null;
+  }
+  if (!res.ok) {
+    throw new Error(`Arvan S3 GET ${objectKey} failed with HTTP ${res.status}`);
+  }
+
+  return res.text();
+}
+
+export interface RewriteManifestOptions {
+  assetPrefix: string;
+  keyUri: string;
+  signSegmentUrl?: (objectKey: string) => string;
+}
+
+/**
+ * Rewrites a stored HLS playlist by replacing __KEY_URI__ with the authenticated
+ * key endpoint and signing every relative .ts segment line with a pre-signed URL.
+ */
+export function rewriteHlsManifest(
+  rawManifest: string,
+  options: RewriteManifestOptions,
+): string {
+  const normalizedPrefix = options.assetPrefix.trim().replace(/^\/+|\/+$/g, "");
+  if (
+    !normalizedPrefix ||
+    normalizedPrefix.split("/").some((seg) => seg === "." || seg === "..")
+  ) {
+    throw new Error("Invalid lesson assetPrefix");
+  }
+
+  const signer = options.signSegmentUrl ?? ((key: string) => createPresignedGetUrl(key));
+  const lines = rawManifest.split(/\r?\n/);
+
+  return lines
+    .map((line) => {
+      const withKey = line.split("__KEY_URI__").join(options.keyUri);
+      const trimmed = withKey.trim();
+
+      if (!trimmed || trimmed.startsWith("#")) {
+        return withKey;
+      }
+
+      if (
+        trimmed.startsWith("/") ||
+        /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed) ||
+        trimmed
+          .split("/")
+          .some((seg) => seg === "" || seg === "." || seg === "..")
+      ) {
+        throw new Error(`Unsafe HLS segment reference: ${trimmed}`);
+      }
+
+      return signer(`${normalizedPrefix}/${trimmed}`);
+    })
+    .join("\n");
+}

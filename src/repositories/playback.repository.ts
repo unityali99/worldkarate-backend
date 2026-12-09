@@ -53,6 +53,15 @@ export interface PlaybackLessonRecord {
   };
 }
 
+export interface PlaybackLessonKeyRecord extends PlaybackLessonRecord {
+  key: {
+    wrappedKey: Uint8Array;
+    iv: Uint8Array;
+    authTag: Uint8Array;
+    algorithm: string;
+  } | null;
+}
+
 export class PlaybackRepository {
   /**
    * Loads the course outline tree without ever selecting LessonKey, assetPrefix,
@@ -123,6 +132,47 @@ export class PlaybackRepository {
         processState: true,
         assetPrefix: true,
         deletedAt: true,
+        section: {
+          select: {
+            deletedAt: true,
+            courseId: true,
+            course: {
+              select: {
+                id: true,
+                publishedAt: true,
+                deletedAt: true,
+                instructorId: true,
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  /**
+   * Loads lesson playback metadata together with its wrapped LessonKey row.
+   * Only used by the authenticated key delivery endpoint.
+   */
+  static async findLessonKeyForPlayback(
+    lessonId: number,
+  ): Promise<PlaybackLessonKeyRecord | null> {
+    return prisma.lesson.findUnique({
+      where: { id: lessonId },
+      select: {
+        id: true,
+        isPreview: true,
+        processState: true,
+        assetPrefix: true,
+        deletedAt: true,
+        key: {
+          select: {
+            wrappedKey: true,
+            iv: true,
+            authTag: true,
+            algorithm: true,
+          },
+        },
         section: {
           select: {
             deletedAt: true,

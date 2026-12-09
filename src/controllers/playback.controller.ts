@@ -47,4 +47,52 @@ export class PlaybackController {
       expiresAt: result.expiresAt,
     });
   }
+
+  static async getManifest(req: Request, res: Response) {
+    const courseId = parsePositiveInt(req.params.id);
+    const lessonId = parsePositiveInt(req.params.lessonId);
+    if (courseId === null || lessonId === null) {
+      return res
+        .status(400)
+        .json({ message: "شناسه دوره یا درس نامعتبر است" });
+    }
+
+    const token = typeof req.query.t === "string" ? req.query.t : undefined;
+    const result = await PlaybackService.getLessonManifest(
+      courseId,
+      lessonId,
+      token,
+    );
+    if (result.status !== 200) {
+      return res.status(result.status).json({ message: result.message });
+    }
+
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Content-Type", "application/vnd.apple.mpegurl");
+    return res.status(200).send(result.manifest);
+  }
+
+  static async getKey(req: Request, res: Response) {
+    const courseId = parsePositiveInt(req.params.id);
+    const lessonId = parsePositiveInt(req.params.lessonId);
+    if (courseId === null || lessonId === null) {
+      return res
+        .status(400)
+        .json({ message: "شناسه دوره یا درس نامعتبر است" });
+    }
+
+    const token = typeof req.query.t === "string" ? req.query.t : undefined;
+    const result = await PlaybackService.getLessonKey(
+      courseId,
+      lessonId,
+      token,
+    );
+    if (result.status !== 200) {
+      return res.status(result.status).json({ message: result.message });
+    }
+
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Content-Type", "application/octet-stream");
+    return res.status(200).send(result.key);
+  }
 }

@@ -16,6 +16,8 @@ const client_1 = require("@prisma/client");
 const playback_repository_1 = require("../repositories/playback.repository");
 const user_repository_1 = require("../repositories/user.repository");
 const playbackTicket_1 = require("../../utils/playbackTicket");
+const arvanStorage_1 = require("../../utils/arvanStorage");
+const lessonKeyCrypto_1 = require("../../utils/lessonKeyCrypto");
 /**
  * Returns true if the viewer is an ADMIN or the INSTRUCTOR who owns the course.
  */
@@ -59,6 +61,46 @@ function canPlay(input) {
         status: 403,
         message: "برای مشاهده این درس باید در دوره ثبت نام کنید",
     };
+}
+function buildBackendUrl(path) {
+    const baseUrl = (process.env.BACKEND_URL || "").replace(/\/+$/, "");
+    return baseUrl ? `${baseUrl}${path}` : path;
+}
+function verifyRouteTicket(token, courseId, lessonId) {
+    if (!token) {
+        return { status: 403, message: "توکن پخش نامعتبر یا منقضی شده است" };
+    }
+    const payload = (0, playbackTicket_1.verifyPlaybackTicket)(token);
+    if (!payload || payload.cid !== courseId || payload.lid !== lessonId) {
+        return { status: 403, message: "توکن پخش نامعتبر یا منقضی شده است" };
+    }
+    return { payload };
+}
+function authorizeLessonForTicket(lesson, courseId, ticket) {
+    return __awaiter(this, void 0, void 0, function* () {
+        if (!lesson || lesson.section.courseId !== courseId) {
+            return { status: 404, message: "درس یافت نشد" };
+        }
+        const user = ticket.uid !== undefined
+            ? yield user_repository_1.UserRepository.findById(ticket.uid)
+            : null;
+        const course = lesson.section.course;
+        const privileged = isCoursePrivileged(course, user);
+        const isEnrolled = user && !privileged && !lesson.isPreview
+            ? Boolean(yield user_repository_1.UserRepository.findUserCourseEnrollment(user.id, courseId))
+            : false;
+        const access = canPlay({
+            course,
+            sectionDeletedAt: lesson.section.deletedAt,
+            lesson,
+            user,
+            isEnrolled,
+        });
+        if ("status" in access) {
+            return { status: access.status, message: access.message };
+        }
+        return null;
+    });
 }
 class PlaybackService {
     /**
@@ -154,13 +196,73 @@ class PlaybackService {
                 uid: user === null || user === void 0 ? void 0 : user.id,
                 prv: lesson.isPreview,
             });
-            const baseUrl = (process.env.BACKEND_URL || "").replace(/\/+$/, "");
-            const manifestPath = `/course/${courseId}/lesson/${lessonId}/manifest?t=${encodeURIComponent(token)}`;
-            const manifestUrl = baseUrl ? `${baseUrl}${manifestPath}` : manifestPath;
+            const manifestUrl = buildBackendUrl(`/course/${courseId}/lesson/${lessonId}/manifest?t=${encodeURIComponent(token)}`);
             return {
                 status: 200,
                 manifestUrl,
                 expiresAt,
+            };
+        });
+    }
+    /**
+     * Verifies the playback ticket, fetches master.m3u8 from the private Arvan
+     * bucket, and rewrites key and segment URIs for direct client streaming.
+     */
+    static getLessonManifest(courseId, lessonId, token) {
+        return __awaiter(this, void 0, void 0, function* () {
+            const ticketCheck = verifyRouteTicket(token, courseId, lessonId);
+            if ("status" in ticketCheck) {
+                return ticketCheck;
+            }
+            const lesson = yield playback_repository_1.PlaybackRepository.findLessonForPlayback(lessonId);
+            const denial = yield authorizeLessonForTicket(lesson, courseId, ticketCheck.payload);
+            if (denial) {
+                return denial;
+            }
+            const normalizedPrefix = lesson.assetPrefix.trim().replace(/^\/+|\/+$/g, "");
+            const rawManifest = yield (0, arvanStorage_1.getPrivateObjectText)(`${normalizedPrefix}/master.m3u8`);
+            if (rawManifest === null) {
+                return {
+                    status: 404,
+                    message: "فایل پخش یافت نشد",
+                };
+            }
+            const keyUri = buildBackendUrl(`/course/${courseId}/lesson/${lessonId}/key?t=${encodeURIComponent(token)}`);
+            const manifest = (0, arvanStorage_1.rewriteHlsManifest)(rawManifest, {
+                assetPrefix: normalizedPrefix,
+                keyUri,
+            });
+            return {
+                status: 200,
+                manifest,
+            };
+        });
+    }
+    /**
+     * Verifies the playback ticket and live lesson access, unwraps the lesson's
+     * 16-byte AES-128 key from LessonKey, and returns the raw key buffer.
+     */
+    static getLessonKey(courseId, lessonId, token) {
+        return __awaiter(this, void 0, void 0, function* () {
+            const ticketCheck = verifyRouteTicket(token, courseId, lessonId);
+            if ("status" in ticketCheck) {
+                return ticketCheck;
+            }
+            const lesson = yield playback_repository_1.PlaybackRepository.findLessonKeyForPlayback(lessonId);
+            const denial = yield authorizeLessonForTicket(lesson, courseId, ticketCheck.payload);
+            if (denial) {
+                return denial;
+            }
+            if (!lesson.key) {
+                return {
+                    status: 404,
+                    message: "کلید پخش یافت نشد",
+                };
+            }
+            const key = (0, lessonKeyCrypto_1.unwrapLessonKey)(lesson.key);
+            return {
+                status: 200,
+                key,
             };
         });
     }
