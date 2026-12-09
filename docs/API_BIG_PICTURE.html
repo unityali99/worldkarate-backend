@@ -1,0 +1,1630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WorldKarate Backend — Complete API Big Picture</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-2: #182032;
+      --surface-3: #1f2940;
+      --border: #26324a;
+      --text: #e6edf7;
+      --muted: #93a4be;
+      --dim: #6c7c96;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+      --pink: #ec4899;
+      --cyan: #06b6d4;
+      --mono: "JetBrains Mono", "Fira Code", Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 28px 20px 80px;
+    }
+
+    header {
+      border: 1px solid var(--border);
+      background: linear-gradient(135deg, #121a2d 0%, #0f1624 60%, #15192e 100%);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 24px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 3vw, 34px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      max-width: 780px;
+      font-size: 15px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-top: 22px;
+    }
+
+    .stat {
+      background: rgba(11, 15, 23, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .stat-num {
+      font-size: 24px;
+      font-weight: 700;
+      font-family: var(--mono);
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .legend-list {
+      display: grid;
+      gap: 10px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 13.5px;
+    }
+
+    .legend-list li {
+      display: grid;
+      grid-template-columns: 128px 1fr;
+      gap: 10px;
+      align-items: start;
+    }
+
+    .flow-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+
+    .flow-card h2 {
+      margin: 0 0 14px;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .flow-steps {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: stretch;
+      gap: 8px;
+    }
+
+    .flow-step {
+      flex: 1 1 165px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+    }
+
+    .flow-step .step-tag {
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--mono);
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .flow-step .step-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .flow-step .step-desc {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .flow-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--dim);
+      font-weight: 700;
+      font-size: 16px;
+      padding: 0 2px;
+    }
+
+    .controls {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 15, 23, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 20px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .controls-top {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .search-box {
+      flex: 1 1 260px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .search-box:focus {
+      border-color: var(--accent);
+    }
+
+    .btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 9px;
+      font-size: 13px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .btn:hover {
+      background: var(--surface-3);
+      border-color: #3a4c6e;
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .filter-label {
+      font-size: 12px;
+      color: var(--dim);
+      margin-right: 4px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .pill {
+      background: var(--surface-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    .pill:hover { color: var(--text); border-color: #3b4c6e; }
+    .pill.active {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.5);
+      font-weight: 600;
+    }
+
+    .results-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .domain-group {
+      margin-bottom: 26px;
+    }
+
+    .domain-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+
+    .domain-header h3 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .domain-header span {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    details.endpoint {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 10px;
+      overflow: hidden;
+      transition: border-color 0.15s ease;
+    }
+
+    details.endpoint[open] {
+      border-color: #36496b;
+    }
+
+    summary.ep-summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: 74px minmax(220px, 1.2fr) 1.5fr auto;
+      gap: 12px;
+      align-items: center;
+    }
+
+    summary.ep-summary::-webkit-details-marker { display: none; }
+    summary.ep-summary:hover { background: rgba(255, 255, 255, 0.02); }
+
+    .method {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-align: center;
+      padding: 4px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.04em;
+    }
+    .m-GET { background: rgba(34, 197, 94, 0.14); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); }
+    .m-POST { background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .m-PUT { background: rgba(245, 158, 11, 0.14); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .m-PATCH { background: rgba(168, 85, 247, 0.14); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.35); }
+    .m-DELETE { background: rgba(239, 68, 68, 0.14); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
+
+    .ep-path {
+      font-family: var(--mono);
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .ep-job {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .ep-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    .b-LIVE { background: rgba(34, 197, 94, 0.13); color: #4ade80; border-color: rgba(34, 197, 94, 0.3); }
+    .b-M2 { background: rgba(56, 189, 248, 0.13); color: #38bdf8; border-color: rgba(56, 189, 248, 0.3); }
+    .b-M3 { background: rgba(6, 182, 212, 0.13); color: #22d3ee; border-color: rgba(6, 182, 212, 0.3); }
+    .b-M4 { background: rgba(168, 85, 247, 0.13); color: #c084fc; border-color: rgba(168, 85, 247, 0.3); }
+    .b-M5 { background: rgba(245, 158, 11, 0.13); color: #fbbf24; border-color: rgba(245, 158, 11, 0.3); }
+    .b-AUTHORING { background: rgba(236, 72, 153, 0.13); color: #f472b6; border-color: rgba(236, 72, 153, 0.3); }
+
+    .role-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .r-GUEST { color: #cbd5e1; }
+    .r-USER { color: #60a5fa; }
+    .r-ENROLLED { color: #34d399; }
+    .r-INSTRUCTOR { color: #c084fc; }
+    .r-ADMIN { color: #fbbf24; }
+    .r-WORKER { color: #fb7185; }
+
+    .ep-body {
+      border-top: 1px solid var(--border);
+      background: #0e1420;
+      padding: 16px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+    }
+
+    .meta-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .meta-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--dim);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .meta-val {
+      font-size: 13px;
+      color: var(--text);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .io-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 12px;
+    }
+
+    .code-box {
+      background: #090d15;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .code-title {
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 11px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    pre {
+      margin: 0;
+      padding: 11px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.5;
+      color: #dbeafe;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .note-box {
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      color: #fde68a;
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-size: 12.5px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 10px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: var(--surface-2);
+    }
+
+    .yes { color: #4ade80; font-weight: 600; }
+    .no { color: #64748b; }
+    .cond { color: #fbbf24; }
+
+    @media (max-width: 820px) {
+      summary.ep-summary {
+        grid-template-columns: 70px 1fr;
+        gap: 8px;
+      }
+      .ep-job { grid-column: 1 / -1; }
+      .ep-badges { grid-column: 1 / -1; justify-content: flex-start; }
+      .legend-list li { grid-template-columns: 1fr; gap: 4px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="eyebrow">WorldKarate Backend • Complete API Blueprint</div>
+      <h1>Full Backend Big Picture (Live + M2–M5 + Authoring)</h1>
+      <p class="subtitle">
+        Every endpoint in the finished WorldKarate platform: what it does, which roles can access it,
+        how authentication/authorization works, and exact request &amp; response contracts.
+        Click any endpoint to inspect its payload.
+      </p>
+      <div class="stats" id="stats-bar"></div>
+    </header>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Roles &amp; Who They Represent</h2>
+        <ul class="legend-list">
+          <li><span class="role-tag r-GUEST">GUEST</span><span>Anonymous visitor (no cookie). Can browse published courses, view outlines, and watch <code>isPreview</code> lessons.</span></li>
+          <li><span class="role-tag r-USER">USER</span><span>Logged-in student (<code>Role.USER</code>). Can manage profile, buy courses, and access <code>/user/fetch-course</code>.</span></li>
+          <li><span class="role-tag r-ENROLLED">ENROLLED</span><span>A <code>USER</code> who has a <code>UsersOnCourses</code> row for the requested course. Can stream all READY lessons and save watch progress.</span></li>
+          <li><span class="role-tag r-INSTRUCTOR">INSTRUCTOR</span><span><code>Role.INSTRUCTOR</code>. Owns courses where <code>course.instructorId === user.id</code>; can author &amp; preview their own draft courses.</span></li>
+          <li><span class="role-tag r-ADMIN">ADMIN</span><span><code>Role.ADMIN</code>. Full platform control across courses, styles, users, and pipeline endpoints.</span></li>
+          <li><span class="role-tag r-WORKER">WORKER</span><span>Dedicated transcoding CLI / worker authenticating with <code>PIPELINE_WORKER_TOKEN</code> (Bearer) or Admin session.</span></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>How Access Works (Auth Mechanisms)</h2>
+        <ul class="legend-list">
+          <li><strong>Public</strong><span>No credentials required. Rate-limited on sensitive auth endpoints (login, forgot-password, OTP).</span></li>
+          <li><strong>auth-token Cookie</strong><span><code>HttpOnly</code> JWT cookie signed with <code>JWT_SECRET</code>. Verified by <code>authorization</code> middleware; attaches <code>req.user</code>.</span></li>
+          <li><strong>Optional Cookie</strong><span><code>optionalAuthorization</code> attaches <code>req.user</code> if <code>auth-token</code> is valid, or continues as <code>GUEST</code> (never 403).</span></li>
+          <li><strong>Playback Ticket (?t=)</strong><span>Short-lived (10 min) JWT signed with <code>PLAYBACK_TOKEN_SECRET</code> carrying <code>{ cid, lid, uid?, prv }</code>. Bound to URL <code>:id</code> &amp; <code>:lessonId</code>.</span></li>
+          <li><strong>Role + Ownership</strong><span><code>adminAuth</code> / role checks + ownership check (<code>course.instructorId === req.user.id</code> for instructors).</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="flow-card">
+      <h2>End-to-End Flow 1 — Protected HLS Video Streaming (M2 + M3 + M4)</h2>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-tag">1. OUTLINE (M2)</div>
+          <div class="step-title">GET /course/:id/outline</div>
+          <div class="step-desc">Returns sections &amp; READY lessons with <code>locked</code> flag and saved <code>positionSec</code>.</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-tag">2. TICKET (M2)</div>
+          <div class="step-title">GET .../playback</div>
+          <div class="step-desc">Runs <code>canPlay</code>. Issues 10-min JWT ticket inside <code>manifestUrl?t=...</code>.</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-tag">3. MANIFEST (M3)</div>
+          <div class="step-title">GET .../manifest?t=</div>
+          <div class="step-desc">Fetches <code>master.m3u8</code> from private Arvan S3, injects <code>/key?t=</code> &amp; 10-min pre-signed <code>.ts</code> URLs.</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-tag">4. KEY + CHUNKS (M3)</div>
+          <div class="step-title">GET .../key?t= + Arvan S3</div>
+          <div class="step-desc">Unwraps 16-byte AES key from <code>LessonKey</code> using <code>KEYS_MAIN_KEY</code> + <code>authTag</code>; browser pulls encrypted <code>.ts</code> chunks directly from Arvan.</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-tag">5. RESUME (M4)</div>
+          <div class="step-title">PUT .../progress</div>
+          <div class="step-desc">Saves <code>positionSec</code> every ~10s and marks <code>completedAt</code> near the end.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-card">
+      <h2>End-to-End Flow 2 — Instructor Upload &amp; Video Packaging Pipeline (Authoring + M5)</h2>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-tag">1. UPLOAD</div>
+          <div class="step-title">POST .../upload-url</div>
+          <div class="step-desc">Instructor gets pre-signed PUT URL for <code>masters/{cid}/{lid}.mp4</code> and marks lesson <code>UPLOADED</code>.</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-tag">2. CLAIM (M5)</div>
+          <div class="step-title">GET /pipeline/pending → POST /claim/:id</div>
+          <div class="step-desc">Worker atomically claims an <code>UPLOADED</code> lesson; DB sets <code>PROCESSING</code> + <code>processingSince</code>.</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-tag">3. PACKAGE (M5)</div>
+          <div class="step-title">FFmpeg + AES-128 + Arvan</div>
+          <div class="step-desc"><code>wk publish</code> generates 16-byte AES key, slices 4s encrypted <code>.ts</code> chunks, uploads to <code>hls/{cid}/{lid}/{rand}/</code>.</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="step-tag">4. COMPLETE (M5)</div>
+          <div class="step-title">POST /pipeline/complete/:id</div>
+          <div class="step-desc">Backend wraps AES key (<code>KEYS_MAIN_KEY</code> + <code>iv</code> + <code>authTag</code>) into <code>LessonKey</code>, sets <code>READY</code> (or <code>/fail/:id</code> on error).</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="controls-top">
+        <input id="search" class="search-box" type="search" placeholder="Search path, job, model, header, or response field (e.g. manifest, ZarinPal, LessonKey, INSTRUCTOR)..." />
+        <button class="btn" id="expand-all" type="button">Expand All</button>
+        <button class="btn" id="collapse-all" type="button">Collapse All</button>
+      </div>
+      <div class="filter-row" id="milestone-filters">
+        <span class="filter-label">Status:</span>
+      </div>
+      <div class="filter-row" id="role-filters">
+        <span class="filter-label">Role:</span>
+      </div>
+      <div class="filter-row" id="domain-filters">
+        <span class="filter-label">Domain:</span>
+      </div>
+    </div>
+
+    <div class="results-bar">
+      <span id="results-count"></span>
+      <span>Tip: click any row to inspect Request &amp; Response JSON</span>
+    </div>
+
+    <div id="endpoints-root"></div>
+
+    <div class="card" style="margin-top: 32px; overflow-x: auto;">
+      <h2>Role × Capability Matrix (When Complete)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>GUEST</th>
+            <th>USER</th>
+            <th>ENROLLED</th>
+            <th>INSTRUCTOR</th>
+            <th>ADMIN</th>
+            <th>WORKER</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Register / Login / Forgot Password / Newsletter</td>
+            <td class="yes">Yes</td>
+            <td class="yes">Yes</td>
+            <td class="yes">Yes</td>
+            <td class="yes">Yes</td>
+            <td class="yes">Yes</td>
+            <td class="no">No</td>
+          </tr>
+          <tr>
+            <td>Browse Published Courses &amp; Styles</td>
+            <td class="yes">Yes</td>
+            <td class="yes">Yes</td>
+            <td class="yes">Yes</td>
+            <td class="yes">Yes</td>
+            <td class="yes">Yes</td>
+            <td class="no">No</td>
+          </tr>
+          <tr>
+            <td>View Course Outline (<code>/outline</code>)</td>
+            <td class="cond">Published only</td>
+            <td class="cond">Published only</td>
+            <td class="cond">Published + unlocked</td>
+            <td class="cond">Own drafts too</td>
+            <td class="yes">All courses</td>
+            <td class="no">No</td>
+          </tr>
+          <tr>
+            <td>Stream <code>isPreview</code> Lessons</td>
+            <td class="yes">Yes</td>
+            <td class="yes">Yes</td>
+            <td class="yes">Yes</td>
+            <td class="yes">Yes</td>
+            <td class="yes">Yes</td>
+            <td class="no">No</td>
+          </tr>
+          <tr>
+            <td>Stream Paid Lessons (<code>/playback</code>, <code>/manifest</code>, <code>/key</code>)</td>
+            <td class="no">403</td>
+            <td class="no">403</td>
+            <td class="yes">Yes</td>
+            <td class="cond">Own courses</td>
+            <td class="yes">All courses</td>
+            <td class="no">No</td>
+          </tr>
+          <tr>
+            <td>Save Watch Progress (<code>PUT /progress</code>)</td>
+            <td class="no">403</td>
+            <td class="cond">Preview / Enrolled</td>
+            <td class="yes">Yes</td>
+            <td class="yes">Yes</td>
+            <td class="yes">Yes</td>
+            <td class="no">No</td>
+          </tr>
+          <tr>
+            <td>Checkout &amp; Purchase Courses</td>
+            <td class="no">403</td>
+            <td class="yes">Yes</td>
+            <td class="yes">Other courses</td>
+            <td class="yes">Yes</td>
+            <td class="yes">Yes</td>
+            <td class="no">No</td>
+          </tr>
+          <tr>
+            <td>Create/Edit Courses, Sections, Lessons, Blocks, Upload Videos</td>
+            <td class="no">403</td>
+            <td class="no">403</td>
+            <td class="no">403</td>
+            <td class="cond">Own courses only</td>
+            <td class="yes">All courses</td>
+            <td class="no">No</td>
+          </tr>
+          <tr>
+            <td>Manage Styles &amp; Lookup Any User's Courses</td>
+            <td class="no">403</td>
+            <td class="no">403</td>
+            <td class="no">403</td>
+            <td class="no">403</td>
+            <td class="yes">Yes</td>
+            <td class="no">No</td>
+          </tr>
+          <tr>
+            <td>Video Pipeline (<code>/pipeline/*</code>)</td>
+            <td class="no">403</td>
+            <td class="no">403</td>
+            <td class="no">403</td>
+            <td class="no">403</td>
+            <td class="yes">Yes</td>
+            <td class="yes">Yes (Token)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const ENDPOINTS = [
+      // ======================== AUTH & PROFILE (LIVE) ========================
+      {
+        domain: "Auth & Profile",
+        milestone: "LIVE",
+        method: "POST",
+        path: "/register",
+        job: "Create a new student account (Role.USER) with bcrypt-hashed password.",
+        roles: ["GUEST"],
+        auth: "Public (Zod validated)",
+        request: `{
+  "firstName": "ali",
+  "lastName": "ahmadi",
+  "email": "ali@example.com",
+  "password": "Password123"
+}`,
+        response: `200 OK
+{
+  "message": "حساب کاربری با موفقیت ایجاد شد",
+  "verificationKey": "<83-char random key>"
+}`,
+        errors: "400 Validation error | 409 Account already exists",
+        notes: "Always creates Role.USER regardless of body fields."
+      },
+      {
+        domain: "Auth & Profile",
+        milestone: "LIVE",
+        method: "POST",
+        path: "/login",
+        job: "Verify credentials, mint JWT, and set HttpOnly auth-token cookie.",
+        roles: ["GUEST"],
+        auth: "Public + authLimiter rate limit",
+        request: `{
+  "email": "ali@example.com",
+  "password": "Password123"
+}`,
+        response: `200 OK
+Set-Cookie: auth-token=<JWT>; HttpOnly; SameSite=...
+{
+  "message": "ورود موفقیت آمیز بود",
+  "user": {
+    "firstName": "Ali",
+    "lastName": "Ahmadi",
+    "email": "ali@example.com",
+    "role": "USER"
+  }
+}`,
+        errors: "403 Wrong email or password | 429 Too many attempts",
+        notes: "isAdmin is omitted from response; frontend uses user.role."
+      },
+      {
+        domain: "Auth & Profile",
+        milestone: "LIVE",
+        method: "POST",
+        path: "/logout",
+        job: "Clear the auth-token cookie.",
+        roles: ["USER", "ENROLLED", "INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie (authorization)",
+        request: `// No body required`,
+        response: `200 OK
+Set-Cookie: auth-token=; ...
+{
+  "message": "با موفقیت خارج شدید"
+}`,
+        errors: "403 Missing or invalid cookie"
+      },
+      {
+        domain: "Auth & Profile",
+        milestone: "LIVE",
+        method: "PUT",
+        path: "/forget-password",
+        job: "Generate a 4-digit OTP on the user record for password recovery.",
+        roles: ["GUEST", "USER"],
+        auth: "Public + authLimiter rate limit",
+        request: `{
+  "email": "ali@example.com"
+}`,
+        response: `200 OK
+{
+  "message": "کد با موفقیت به شما ایمیل شد",
+  "OTP": 4829
+}`,
+        errors: "400 Invalid email | 404 Email not found | 429 Rate limited",
+        notes: "Security note: consider removing OTP from the HTTP response once email sending is wired."
+      },
+      {
+        domain: "Auth & Profile",
+        milestone: "LIVE",
+        method: "POST",
+        path: "/validate-otp",
+        job: "Validate 4-digit OTP and issue a temporary auth-token cookie so user can reset password.",
+        roles: ["GUEST", "USER"],
+        auth: "Public + authLimiter rate limit",
+        request: `{
+  "email": "ali@example.com",
+  "OTP": 4829
+}`,
+        response: `200 OK
+Set-Cookie: auth-token=<JWT>; HttpOnly; ...
+{
+  "message": "لطفا رمز عبور خود را انتخاب نمایید"
+}`,
+        errors: "400 Wrong email or OTP | 429 Rate limited"
+      },
+      {
+        domain: "Auth & Profile",
+        milestone: "LIVE",
+        method: "PUT",
+        path: "/reset-password",
+        job: "Set a new password for the authenticated user.",
+        roles: ["USER", "INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie (authorization)",
+        request: `{
+  "newPassword": "NewPassword123",
+  "repeatPassword": "NewPassword123"
+}`,
+        response: `200 OK
+{
+  "message": "رمز عبور با موفقیت تغییر پیدا کرد"
+}`,
+        errors: "400 Passwords don't match / weak | 403 Not logged in"
+      },
+      {
+        domain: "Auth & Profile",
+        milestone: "LIVE",
+        method: "PUT",
+        path: "/profile",
+        job: "Update firstName, lastName, or email and refresh auth-token cookie.",
+        roles: ["USER", "INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie (authorization)",
+        request: `{
+  "firstName": "Reza",
+  "lastName": "Karimi"
+}`,
+        response: `200 OK
+Set-Cookie: auth-token=<refreshed JWT>; ...
+{
+  "message": "پروفایل با موفقیت ویرایش شد"
+}`,
+        errors: "400 Validation error | 403 Not logged in"
+      },
+
+      // ======================== PAYMENTS & NEWSLETTER (LIVE) ========================
+      {
+        domain: "Payments & Newsletter",
+        milestone: "LIVE",
+        method: "POST",
+        path: "/payment/checkout",
+        job: "Validate cart courses, create ZarinPal payment request, snapshot prices in TransactionsOnCourses, and return gateway URL.",
+        roles: ["USER", "INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie (authorization)",
+        request: `{
+  "courseIds": ["1", "4"]
+}`,
+        response: `200 OK
+{
+  "status": 200,
+  "message": "در حال انتقال به درگاه پرداخت...",
+  "paymentUrl": "https://sandbox.zarinpal.com/pg/StartPay/A000...",
+  "authority": "A000...",
+  "transactionId": 42
+}`,
+        errors: "400 Empty cart / invalid courses / already enrolled | 403 Not logged in",
+        notes: "Overhaul planned: block purchasing draft (publishedAt=null) or soft-deleted (deletedAt!=null) courses."
+      },
+      {
+        domain: "Payments & Newsletter",
+        milestone: "LIVE",
+        method: "POST",
+        path: "/payment/verify",
+        job: "Verify ZarinPal payment using snapshotted totalPrice, record gatewayRefId, mark isPaid=true, and enroll user in courses.",
+        roles: ["GUEST", "USER"],
+        auth: "Public (verified server-to-server against ZarinPal)",
+        request: `{
+  "authority": "A000..."
+}`,
+        response: `200 OK
+{
+  "status": 200,
+  "message": "پرداخت با موفقیت انجام شد",
+  "courses": [ { "id": 1, "title": "Kata Basics", ... } ],
+  "transaction": {
+    "refId": "12345678",
+    "isPaid": true,
+    "totalPrice": 5000000
+  }
+}`,
+        errors: "400 Payment failed at gateway | 404 Transaction not found"
+      },
+      {
+        domain: "Payments & Newsletter",
+        milestone: "LIVE",
+        method: "POST",
+        path: "/register-newsletter",
+        job: "Subscribe an email address to the newsletter.",
+        roles: ["GUEST", "USER"],
+        auth: "Public (Zod email validation)",
+        request: `{
+  "email": "fan@example.com"
+}`,
+        response: `200 OK
+{
+  "message": "ایمیل شما با موفقیت ثبت شد"
+}`,
+        errors: "400 Invalid email | 409 Already subscribed"
+      },
+
+      // ======================== EXISTING COURSE CATALOG (LIVE -> OVERHAUL) ========================
+      {
+        domain: "Course Catalog (Existing)",
+        milestone: "LIVE",
+        method: "GET",
+        path: "/fetch-course",
+        job: "List courses for the public catalog (will filter publishedAt != null & deletedAt = null + style filter).",
+        roles: ["GUEST", "USER", "INSTRUCTOR", "ADMIN"],
+        auth: "Public",
+        request: `// Optional future query: ?style=kata`,
+        response: `200 OK
+[
+  {
+    "id": 1,
+    "title": "Shotokan Kata Mastery",
+    "description": "...",
+    "price": 4500000,
+    "img": "media/courses/1/cover.jpg",
+    "isForAnyStyle": false,
+    "publishedAt": "2026-11-20T12:00:00.000Z"
+  }
+]`,
+        errors: "500 Server error",
+        notes: "Existing endpoint works; catalog filtering for publishedAt/deletedAt/styles will be added in overhaul."
+      },
+      {
+        domain: "Course Catalog (Existing)",
+        milestone: "LIVE",
+        method: "GET",
+        path: "/fetch-course/:courseId",
+        job: "Fetch single course details (will include styles, ContentBlock article, and InstructorProfile).",
+        roles: ["GUEST", "USER", "INSTRUCTOR", "ADMIN"],
+        auth: "Public",
+        request: `// Path param: courseId = 1`,
+        response: `200 OK
+{
+  "id": 1,
+  "title": "Shotokan Kata Mastery",
+  "description": "...",
+  "price": 4500000,
+  "img": "media/courses/1/cover.jpg",
+  "styles": [...],
+  "blocks": [...],
+  "instructor": { "firstName": "...", "instructorProfile": { "bio": "...", "rank": "5th Dan" } }
+}`,
+        errors: "404 Course not found (or draft/deleted)"
+      },
+      {
+        domain: "Course Catalog (Existing)",
+        milestone: "LIVE",
+        method: "GET",
+        path: "/user/fetch-course",
+        job: "List all courses the authenticated user has purchased / enrolled in.",
+        roles: ["USER", "ENROLLED", "INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie (authorization)",
+        request: `// No body or params`,
+        response: `200 OK
+[
+  { "id": 1, "title": "Shotokan Kata Mastery", "img": "...", ... }
+]`,
+        errors: "403 Not logged in"
+      },
+      {
+        domain: "Course Catalog (Existing)",
+        milestone: "LIVE",
+        method: "POST",
+        path: "/create-course",
+        job: "Create a new course (draft by default once publishedAt=null is enforced; sets instructorId).",
+        roles: ["INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie + adminAuth",
+        request: `{
+  "title": "Kumite Footwork",
+  "description": "Complete footwork and timing drills...",
+  "price": 3000000,
+  "img": "media/courses/2/cover.jpg",
+  "link": "optional-or-legacy"
+}`,
+        response: `200 OK
+{
+  "status": 200,
+  "message": "دوره با موفقیت ایجاد شد",
+  "course": { "id": 2, "title": "Kumite Footwork", ... }
+}`,
+        errors: "400 Validation error | 403 Not Instructor/Admin"
+      },
+      {
+        domain: "Course Catalog (Existing)",
+        milestone: "LIVE",
+        method: "DELETE",
+        path: "/delete-course/:courseId",
+        job: "Retire a course (overhaul changes hard delete to soft delete: deletedAt = NOW() to protect purchases).",
+        roles: ["INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie + adminAuth (+ ownership check in overhaul)",
+        request: `// Path param: courseId = 2`,
+        response: `200 OK
+{
+  "status": 200,
+  "message": "دوره با موفقیت حذف شد"
+}`,
+        errors: "403 Unauthorized | 404 Not found"
+      },
+      {
+        domain: "Course Catalog (Existing)",
+        milestone: "LIVE",
+        method: "GET",
+        path: "/admin/fetch-course/:email",
+        job: "Lookup courses a specific student is enrolled in by email.",
+        roles: ["ADMIN"],
+        auth: "auth-token Cookie + adminAuth (tighten to ADMIN only in overhaul)",
+        request: `// Path param: email = student@example.com`,
+        response: `200 OK
+[ { "id": 1, "title": "Shotokan Kata Mastery", ... } ]`,
+        errors: "400 User not found | 403 Access denied"
+      },
+
+      // ======================== VIDEO STREAMING (M2 & M3) ========================
+      {
+        domain: "Video Streaming",
+        milestone: "M2",
+        method: "GET",
+        path: "/course/:id/outline",
+        job: "Return ordered sections & lessons tree with per-lesson locked flag and user's saved resume positionSec.",
+        roles: ["GUEST", "USER", "ENROLLED", "INSTRUCTOR", "ADMIN"],
+        auth: "Optional Cookie (optionalAuthorization)",
+        request: `// Path param: id = 1
+// Cookie optional: auth-token=<JWT>`,
+        response: `200 OK
+{
+  "sections": [
+    {
+      "id": 10,
+      "title": "Foundations",
+      "description": "Stances & balance",
+      "coverImg": "media/1/sec-10.jpg",
+      "position": 1,
+      "lessons": [
+        {
+          "id": 101,
+          "title": "Zenkutsu Dachi",
+          "description": null,
+          "coverImg": "media/1/les-101.jpg",
+          "position": 1,
+          "durationSec": 420,
+          "isPreview": true,
+          "locked": false,
+          "positionSec": 95,
+          "completedAt": null
+        },
+        {
+          "id": 102,
+          "title": "Heian Shodan Full Breakdown",
+          "position": 2,
+          "durationSec": 890,
+          "isPreview": false,
+          "locked": true,
+          "positionSec": 0,
+          "completedAt": null
+        }
+      ]
+    }
+  ]
+}`,
+        errors: "400 Invalid id | 404 Course missing, deleted, or unpublished draft (unless Admin/owner)",
+        notes: "Guests & regular users only see READY lessons. LessonKey & assetPrefix are never exposed here."
+      },
+      {
+        domain: "Video Streaming",
+        milestone: "M2",
+        method: "GET",
+        path: "/course/:id/lesson/:lessonId/playback",
+        job: "Run canPlay access resolver and mint a 10-minute JWT playback ticket inside manifestUrl.",
+        roles: ["GUEST", "USER", "ENROLLED", "INSTRUCTOR", "ADMIN"],
+        auth: "Optional Cookie (optionalAuthorization); GUEST allowed only if lesson.isPreview = true",
+        request: `// Path params: id = 1, lessonId = 101`,
+        response: `200 OK
+{
+  "manifestUrl": "https://api.worldkarate.ir/course/1/lesson/101/manifest?t=eyJhbGciOiJIUzI1Ni...",
+  "expiresAt": "2026-12-09T00:18:29.000Z"
+}`,
+        errors: "400 Invalid IDs | 403 Locked (not enrolled & not preview) | 404 Course/lesson missing, draft, deleted, or not READY",
+        notes: "Ticket payload: { cid, lid, uid?, prv, exp } signed with PLAYBACK_TOKEN_SECRET (HS256, 10m)."
+      },
+      {
+        domain: "Video Streaming",
+        milestone: "M3",
+        method: "GET",
+        path: "/course/:id/lesson/:lessonId/manifest?t=<ticket>",
+        job: "Verify ticket, fetch master.m3u8 from private Arvan S3, inject /key?t= URI & 10-min pre-signed .ts URLs.",
+        roles: ["GUEST", "USER", "ENROLLED", "INSTRUCTOR", "ADMIN"],
+        auth: "Playback Ticket JWT in ?t= (verified against PLAYBACK_TOKEN_SECRET + route params)",
+        request: `// Query: ?t=<10-min playback ticket>
+// Path: /course/1/lesson/101/manifest`,
+        response: `200 OK
+Content-Type: application/vnd.apple.mpegurl
+Cache-Control: no-store
+
+#EXTM3U
+#EXT-X-VERSION:3
+#EXT-X-TARGETDURATION:4
+#EXT-X-KEY:METHOD=AES-128,URI="/course/1/lesson/101/key?t=<ticket>"
+#EXTINF:4.000,
+https://worldkarate.s3.ir-central1.arvanstorage.ir/hls/1/101/a8f3c1d2/seg_000.ts?X-Amz-...
+#EXTINF:4.000,
+https://worldkarate.s3.ir-central1.arvanstorage.ir/hls/1/101/a8f3c1d2/seg_001.ts?X-Amz-...
+#EXT-X-ENDLIST`,
+        errors: "403 Invalid/expired ticket or mismatched cid/lid | 404 Lesson not READY",
+        notes: "hls.js downloads .ts chunks straight from Arvan S3; video bandwidth never passes through Render."
+      },
+      {
+        domain: "Video Streaming",
+        milestone: "M3",
+        method: "GET",
+        path: "/course/:id/lesson/:lessonId/key?t=<ticket>",
+        job: "Verify ticket & access, unwrap 16-byte AES-128 key from LessonKey (using KEYS_MAIN_KEY + iv + authTag), and stream raw key bytes.",
+        roles: ["GUEST", "USER", "ENROLLED", "INSTRUCTOR", "ADMIN"],
+        auth: "Playback Ticket JWT in ?t= + live access re-check",
+        request: `// Query: ?t=<10-min playback ticket>
+// Called automatically by hls.js before decrypting seg_000.ts`,
+        response: `200 OK
+Content-Type: application/octet-stream
+Cache-Control: no-store
+
+<16 raw binary bytes of the lesson's AES-128 key>`,
+        errors: "403 Ticket invalid/expired or access revoked | 404 Lesson or LessonKey missing"
+      },
+
+      // ======================== WATCH PROGRESS (M4) ========================
+      {
+        domain: "Watch Progress",
+        milestone: "M4",
+        method: "PUT",
+        path: "/course/:id/lesson/:lessonId/progress",
+        job: "Upsert viewer's current playback timestamp (positionSec) and mark completedAt once positionSec >= durationSec - 5.",
+        roles: ["USER", "ENROLLED", "INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie (authorization) + canPlay check",
+        request: `{
+  "positionSec": 312
+}`,
+        response: `204 No Content`,
+        errors: "400 Invalid positionSec | 403 Not logged in or not enrolled | 404 Lesson not READY",
+        notes: "Called periodically (~every 10s) and on pause/ended so students can resume on any device."
+      },
+
+      // ======================== VIDEO PIPELINE (M5) ========================
+      {
+        domain: "Video Pipeline (Worker)",
+        milestone: "M5",
+        method: "GET",
+        path: "/pipeline/pending",
+        job: "List lessons with processState = UPLOADED (or stale PROCESSING) waiting to be transcoded.",
+        roles: ["ADMIN", "WORKER"],
+        auth: "Bearer PIPELINE_WORKER_TOKEN (timingSafeEqual) or ADMIN cookie",
+        request: `Authorization: Bearer <PIPELINE_WORKER_TOKEN>`,
+        response: `200 OK
+{
+  "pending": [
+    {
+      "lessonId": 102,
+      "courseId": 1,
+      "masterKey": "masters/1/102.mp4",
+      "processState": "UPLOADED",
+      "updatedAt": "2026-12-08T18:00:00.000Z"
+    }
+  ]
+}`,
+        errors: "403 Missing/invalid worker token or non-ADMIN user"
+      },
+      {
+        domain: "Video Pipeline (Worker)",
+        milestone: "M5",
+        method: "POST",
+        path: "/pipeline/claim/:lessonId",
+        job: "Atomically claim a lesson (UPLOADED -> PROCESSING) and record processingSince timestamp to prevent double-work.",
+        roles: ["ADMIN", "WORKER"],
+        auth: "Bearer PIPELINE_WORKER_TOKEN or ADMIN cookie",
+        request: `Authorization: Bearer <PIPELINE_WORKER_TOKEN>`,
+        response: `200 OK
+{
+  "lesson": {
+    "id": 102,
+    "courseId": 1,
+    "masterKey": "masters/1/102.mp4",
+    "processState": "PROCESSING",
+    "processingSince": "2026-12-09T00:10:00.000Z"
+  }
+}`,
+        errors: "403 Unauthorized | 404 Lesson not found | 409 Already claimed by another worker"
+      },
+      {
+        domain: "Video Pipeline (Worker)",
+        milestone: "M5",
+        method: "POST",
+        path: "/pipeline/complete/:lessonId",
+        job: "Receive durationSec, assetPrefix, and raw 16-byte AES key; wrap key with KEYS_MAIN_KEY (AES-256-GCM + iv + authTag), save LessonKey, mark lesson READY.",
+        roles: ["ADMIN", "WORKER"],
+        auth: "Bearer PIPELINE_WORKER_TOKEN or ADMIN cookie",
+        request: `{
+  "durationSec": 890,
+  "assetPrefix": "hls/1/102/a8f3c1d2",
+  "rawKeyBase64": "<base64 of 16-byte AES-128 key>"
+}`,
+        response: `200 OK
+{
+  "success": true
+}`,
+        errors: "400 Invalid key length / payload | 403 Unauthorized | 404 Lesson not found | 409 Lesson not in PROCESSING state"
+      },
+      {
+        domain: "Video Pipeline (Worker)",
+        milestone: "M5",
+        method: "POST",
+        path: "/pipeline/fail/:lessonId",
+        job: "Record FFmpeg/S3 transcode error details in failureInfo and transition processState to FAILED.",
+        roles: ["ADMIN", "WORKER"],
+        auth: "Bearer PIPELINE_WORKER_TOKEN or ADMIN cookie",
+        request: `{
+  "failureInfo": "ffprobe failed: unsupported codec in masters/1/102.mp4"
+}`,
+        response: `200 OK
+{
+  "success": true
+}`,
+        errors: "403 Unauthorized | 404 Lesson not found"
+      },
+
+      // ======================== PLANNED AUTHORING OVERHAUL ========================
+      {
+        domain: "Course Authoring (Planned Overhaul)",
+        milestone: "AUTHORING",
+        method: "PATCH",
+        path: "/course/:id",
+        job: "Update course title, description, price, cover img, styleIds, and isForAnyStyle.",
+        roles: ["INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie + ownership check (instructorId === req.user.id or ADMIN)",
+        request: `{
+  "title": "Shotokan Kata Mastery",
+  "price": 5200000,
+  "isForAnyStyle": false,
+  "styleIds": [1, 3]
+}`,
+        response: `200 OK
+{ "course": { "id": 1, ... } }`,
+        errors: "403 Not owner/Admin | 404 Course not found"
+      },
+      {
+        domain: "Course Authoring (Planned Overhaul)",
+        milestone: "AUTHORING",
+        method: "POST",
+        path: "/course/:id/publish",
+        job: "Toggle course visibility: publish (publishedAt = NOW()) or unpublish back to draft (publishedAt = null).",
+        roles: ["INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie + ownership check",
+        request: `{
+  "published": true
+}`,
+        response: `200 OK
+{ "id": 1, "publishedAt": "2026-12-09T00:15:00.000Z" }`,
+        errors: "400 Course has no READY lessons | 403 Not owner/Admin | 404 Not found"
+      },
+      {
+        domain: "Course Authoring (Planned Overhaul)",
+        milestone: "AUTHORING",
+        method: "POST",
+        path: "/course/:id/sections",
+        job: "Create a section inside a course (also PATCH /sections/:sectionId and DELETE /sections/:sectionId for edit/reorder/soft-delete).",
+        roles: ["INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie + ownership check",
+        request: `{
+  "title": "Module 1: Stances",
+  "description": "Core balance and hip rotation",
+  "coverImg": "media/1/sec-1.jpg",
+  "position": 1
+}`,
+        response: `201 Created
+{ "section": { "id": 10, "courseId": 1, "position": 1, ... } }`,
+        errors: "400 Validation error | 403 Not owner/Admin"
+      },
+      {
+        domain: "Course Authoring (Planned Overhaul)",
+        milestone: "AUTHORING",
+        method: "POST",
+        path: "/course/:id/sections/:sectionId/lessons",
+        job: "Create a lesson inside a section (paired with PATCH/DELETE /lessons/:lessonId for metadata, isPreview, reorder, soft-delete).",
+        roles: ["INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie + ownership check",
+        request: `{
+  "title": "Zenkutsu Dachi",
+  "description": "Front stance mechanics",
+  "position": 1,
+  "isPreview": true
+}`,
+        response: `201 Created
+{ "lesson": { "id": 101, "processState": "NONE", ... } }`,
+        errors: "403 Not owner/Admin | 404 Section not found"
+      },
+      {
+        domain: "Course Authoring (Planned Overhaul)",
+        milestone: "AUTHORING",
+        method: "POST",
+        path: "/course/:id/lessons/:lessonId/upload-url",
+        job: "Issue a short-lived pre-signed S3 PUT URL for uploading raw video directly from browser to private Arvan bucket (masters/{cid}/{lid}.mp4), then mark UPLOADED.",
+        roles: ["INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie + ownership check",
+        request: `{
+  "contentType": "video/mp4",
+  "fileSizeBytes": 245000000
+}`,
+        response: `200 OK
+{
+  "uploadUrl": "https://worldkarate.s3.ir-central1.arvanstorage.ir/masters/1/101.mp4?X-Amz-...",
+  "masterKey": "masters/1/101.mp4"
+}`,
+        errors: "400 Unsupported content type | 403 Not owner/Admin",
+        notes: "Once browser PUT finishes, client notifies backend (or confirmation endpoint) to set processState = UPLOADED."
+      },
+      {
+        domain: "Course Authoring (Planned Overhaul)",
+        milestone: "AUTHORING",
+        method: "PUT",
+        path: "/course/:id/blocks",
+        job: "Replace/reorder article ContentBlocks (HEADING, TEXT, IMAGE, VIDEO) attached to a course, section, or lesson.",
+        roles: ["INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie + ownership check",
+        request: `{
+  "target": { "courseId": 1 },
+  "blocks": [
+    { "type": "HEADING", "body": "What you will learn", "position": 1 },
+    { "type": "TEXT", "body": "Step-by-step Shotokan curriculum...", "position": 2 },
+    { "type": "VIDEO", "body": "media/courses/1/trailer.mp4", "caption": "Course Trailer", "position": 3 }
+  ]
+}`,
+        response: `200 OK
+{ "blocks": [ ... ] }`,
+        errors: "400 Must target exactly one of courseId/sectionId/lessonId | 403 Not owner/Admin"
+      },
+      {
+        domain: "Course Authoring (Planned Overhaul)",
+        milestone: "AUTHORING",
+        method: "GET",
+        path: "/styles",
+        job: "List available karate styles (kata, kumite, self-defence) for course filtering and instructor forms.",
+        roles: ["GUEST", "USER", "INSTRUCTOR", "ADMIN"],
+        auth: "Public (ADMIN uses POST /styles to add/rename styles)",
+        request: `// No body required`,
+        response: `200 OK
+[
+  { "id": 1, "name": "کاتا", "slug": "kata" },
+  { "id": 2, "name": "کومیته", "slug": "kumite" }
+]`,
+        errors: "500 Server error"
+      },
+      {
+        domain: "Course Authoring (Planned Overhaul)",
+        milestone: "AUTHORING",
+        method: "PUT",
+        path: "/instructor/profile",
+        job: "Create or update the logged-in instructor's InstructorProfile (bio, photo, rank); paired with public GET /instructors/:id/profile.",
+        roles: ["INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie + INSTRUCTOR/ADMIN role",
+        request: `{
+  "bio": "20 years of Shotokan coaching...",
+  "photo": "media/instructors/7.jpg",
+  "rank": "5th Dan WKF"
+}`,
+        response: `200 OK
+{ "userId": 7, "bio": "...", "photo": "media/instructors/7.jpg", "rank": "5th Dan WKF" }`,
+        errors: "400 Validation error | 403 Not an instructor"
+      }
+    ];
+
+    const MILESTONES = ["ALL", "LIVE", "M2", "M3", "M4", "M5", "AUTHORING"];
+    const ROLES = ["ALL", "GUEST", "USER", "ENROLLED", "INSTRUCTOR", "ADMIN", "WORKER"];
+    const DOMAINS = ["ALL", ...new Set(ENDPOINTS.map(e => e.domain))];
+
+    const state = {
+      search: "",
+      milestone: "ALL",
+      role: "ALL",
+      domain: "ALL"
+    };
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderStats() {
+      const counts = {
+        Total: ENDPOINTS.length,
+        Live: ENDPOINTS.filter(e => e.milestone === "LIVE").length,
+        "M2–M5 Video": ENDPOINTS.filter(e => ["M2", "M3", "M4", "M5"].includes(e.milestone)).length,
+        Authoring: ENDPOINTS.filter(e => e.milestone === "AUTHORING").length
+      };
+      const bar = document.getElementById("stats-bar");
+      bar.innerHTML = Object.entries(counts)
+        .map(([label, num]) => `
+          <div class="stat">
+            <div class="stat-num">${num}</div>
+            <div class="stat-label">${label} Endpoints</div>
+          </div>
+        `)
+        .join("");
+    }
+
+    function renderPills(containerId, items, key) {
+      const el = document.getElementById(containerId);
+      const labelHtml = el.querySelector(".filter-label").outerHTML;
+      el.innerHTML = labelHtml + items.map(item => `
+        <button type="button" class="pill ${state[key] === item ? "active" : ""}" data-key="${key}" data-val="${item}">
+          ${item}
+        </button>
+      `).join("");
+    }
+
+    function matches(ep) {
+      if (state.milestone !== "ALL" && ep.milestone !== state.milestone) return false;
+      if (state.role !== "ALL" && !ep.roles.includes(state.role)) return false;
+      if (state.domain !== "ALL" && ep.domain !== state.domain) return false;
+      if (state.search.trim()) {
+        const q = state.search.toLowerCase();
+        const hay = [
+          ep.method, ep.path, ep.job, ep.auth, ep.domain,
+          ep.milestone, ep.roles.join(" "), ep.request, ep.response, ep.errors, ep.notes || ""
+        ].join("\n").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }
+
+    function renderEndpoints() {
+      const filtered = ENDPOINTS.filter(matches);
+      document.getElementById("results-count").textContent =
+        `Showing ${filtered.length} of ${ENDPOINTS.length} endpoints`;
+
+      const groups = new Map();
+      for (const ep of filtered) {
+        if (!groups.has(ep.domain)) groups.set(ep.domain, []);
+        groups.get(ep.domain).push(ep);
+      }
+
+      const root = document.getElementById("endpoints-root");
+      if (filtered.length === 0) {
+        root.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);">No endpoints match the current filters.</div>`;
+        return;
+      }
+
+      let html = "";
+      for (const [domain, list] of groups.entries()) {
+        html += `<section class="domain-group">
+          <div class="domain-header">
+            <h3>${escapeHtml(domain)}</h3>
+            <span>${list.length} endpoint${list.length > 1 ? "s" : ""}</span>
+          </div>`;
+
+        for (const ep of list) {
+          const roleTags = ep.roles
+            .map(r => `<span class="role-tag r-${r}">${r}</span>`)
+            .join("");
+
+          html += `
+          <details class="endpoint">
+            <summary class="ep-summary">
+              <span class="method m-${ep.method}">${ep.method}</span>
+              <span class="ep-path">${escapeHtml(ep.path)}</span>
+              <span class="ep-job">${escapeHtml(ep.job)}</span>
+              <span class="ep-badges">
+                <span class="badge b-${ep.milestone}">${ep.milestone}</span>
+                ${roleTags}
+              </span>
+            </summary>
+            <div class="ep-body">
+              <div class="meta-grid">
+                <div class="meta-box">
+                  <div class="meta-label">Allowed Roles</div>
+                  <div class="meta-val">${roleTags}</div>
+                </div>
+                <div class="meta-box">
+                  <div class="meta-label">How to Access (Auth)</div>
+                  <div class="meta-val">${escapeHtml(ep.auth)}</div>
+                </div>
+                <div class="meta-box">
+                  <div class="meta-label">Error Responses</div>
+                  <div class="meta-val">${escapeHtml(ep.errors)}</div>
+                </div>
+              </div>
+              <div class="io-grid">
+                <div class="code-box">
+                  <div class="code-title">Request</div>
+                  <pre>${escapeHtml(ep.request)}</pre>
+                </div>
+                <div class="code-box">
+                  <div class="code-title">Success Response</div>
+                  <pre>${escapeHtml(ep.response)}</pre>
+                </div>
+              </div>
+              ${ep.notes ? `<div class="note-box"><strong>Note:</strong> ${escapeHtml(ep.notes)}</div>` : ""}
+            </div>
+          </details>`;
+        }
+
+        html += `</section>`;
+      }
+
+      root.innerHTML = html;
+    }
+
+    function init() {
+      renderStats();
+      renderPills("milestone-filters", MILESTONES, "milestone");
+      renderPills("role-filters", ROLES, "role");
+      renderPills("domain-filters", DOMAINS, "domain");
+      renderEndpoints();
+
+      document.addEventListener("click", (e) => {
+        const pill = e.target.closest(".pill");
+        if (!pill) return;
+        const key = pill.dataset.key;
+        state[key] = pill.dataset.val;
+        renderPills("milestone-filters", MILESTONES, "milestone");
+        renderPills("role-filters", ROLES, "role");
+        renderPills("domain-filters", DOMAINS, "domain");
+        renderEndpoints();
+      });
+
+      document.getElementById("search").addEventListener("input", (e) => {
+        state.search = e.target.value;
+        renderEndpoints();
+      });
+
+      document.getElementById("expand-all").addEventListener("click", () => {
+        document.querySelectorAll("details.endpoint").forEach(d => { d.open = true; });
+      });
+
+      document.getElementById("collapse-all").addEventListener("click", () => {
+        document.querySelectorAll("details.endpoint").forEach(d => { d.open = false; });
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>

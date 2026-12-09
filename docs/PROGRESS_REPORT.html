@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WorldKarate Backend — Engineering Progress Dashboard</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --bg-glow: radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.14), transparent 42%),
+                 radial-gradient(circle at 88% 8%, rgba(168, 85, 247, 0.12), transparent 38%);
+      --panel: #0f1624;
+      --panel-2: #151f32;
+      --panel-3: #1b273f;
+      --border: #23314c;
+      --border-hi: #344a72;
+      --text: #ecf2fc;
+      --muted: #94a5c2;
+      --dim: #647592;
+      --green: #22c55e;
+      --cyan: #38bdf8;
+      --amber: #f59e0b;
+      --purple: #a855f7;
+      --pink: #ec4899;
+      --mono: "JetBrains Mono", "Fira Code", Consolas, ui-monospace, SFMono-Regular, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      background-image: var(--bg-glow);
+      background-attachment: fixed;
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+
+    /* Top Nav / Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 14px var(--green);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 5px;
+      border-radius: 12px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 0;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      background: var(--panel-3);
+      color: var(--cyan);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    /* Hero Strip */
+    .hero {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      background: rgba(15, 22, 36, 0.9);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+
+    .hero-progress {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+    }
+
+    .ring-wrap {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      flex-shrink: 0;
+    }
+
+    .ring-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+    }
+
+    .ring-pct {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .ring-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .hero-copy h2 {
+      margin: 0 0 6px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .hero-copy p {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+
+    .status-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+    }
+
+    .chip.ok { color: #4ade80; border-color: rgba(34, 197, 94, 0.35); background: rgba(34, 197, 94, 0.1); }
+    .chip.warn { color: #fbbf24; border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.1); }
+    .chip.info { color: #38bdf8; border-color: rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.1); }
+
+    /* KPIs */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .kpi {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 14px;
+    }
+
+    .kpi-val {
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    .kpi-lbl {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Milestone Stepper */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .step {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+      text-align: left;
+      color: inherit;
+      font-family: inherit;
+    }
+
+    .step:hover { transform: translateY(-2px); border-color: var(--border-hi); }
+    .step.selected { border-color: var(--cyan); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.3); }
+    .step.done { border-top: 3px solid var(--green); }
+    .step.next { border-top: 3px solid var(--cyan); }
+    .step.todo { border-top: 3px solid var(--dim); opacity: 0.85; }
+
+    .step-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .step-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .step-meta {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    /* Section panels */
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .section-title {
+      margin: 0 0 12px;
+      font-size: 15.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .bullet-list {
+      margin: 0;
+      padding-left: 18px;
+      display: grid;
+      gap: 8px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .bullet-list strong { color: var(--text); }
+
+    code {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: #bae6fd;
+    }
+
+    /* Filter Bar */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .search {
+      flex: 1 1 240px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 9px;
+      font-size: 13.5px;
+      outline: none;
+    }
+
+    .search:focus { border-color: var(--cyan); }
+
+    .pill {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .pill.active {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--cyan);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    /* File Cards */
+    .file-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 10px;
+    }
+
+    .file-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: grid;
+      gap: 6px;
+    }
+
+    .file-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .file-path {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .tag {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .t-uncommitted { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .t-committed { background: rgba(34, 197, 94, 0.14); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); }
+    .t-layer { background: rgba(168, 85, 247, 0.14); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.3); }
+
+    .file-desc {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* Infra + Tests + Git */
+    .infra-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 14px;
+      margin-bottom: 10px;
+    }
+
+    .infra-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .infra-detail {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .test-row {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+
+    .commit-row {
+      display: grid;
+      grid-template-columns: 82px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+
+    .hash {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .roadmap-box {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.08), rgba(168, 85, 247, 0.08));
+      border: 1px solid var(--border-hi);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    @media (max-width: 980px) {
+      .hero { grid-template-columns: 1fr; }
+      .stepper { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 560px) {
+      .stepper { grid-template-columns: 1fr; }
+      .hero-progress { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <div>
+          <h1>WorldKarate Backend — Live Progress Dashboard</h1>
+          <div class="brand-sub">3-Tier Layered Express + Prisma 7 + Neon + ArvanCloud S3 + Doppler</div>
+        </div>
+      </div>
+
+      <div class="nav-tabs" role="tablist">
+        <button class="tab-btn active" data-tab="overview">Overview &amp; Milestones</button>
+        <button class="tab-btn" data-tab="architecture">Files &amp; 3-Tier Layers</button>
+        <button class="tab-btn" data-tab="infra">Infra, Tests &amp; Git</button>
+        <button class="tab-btn" data-tab="roadmap">What's Next</button>
+      </div>
+    </div>
+
+    <!-- HERO + KPIs -->
+    <div class="hero">
+      <div class="card hero-progress">
+        <div class="ring-wrap">
+          <svg width="112" height="112" viewBox="0 0 112 112">
+            <circle cx="56" cy="56" r="46" fill="none" stroke="#1e293b" stroke-width="10" />
+            <circle cx="56" cy="56" r="46" fill="none" stroke="#22c55e" stroke-width="10"
+              stroke-linecap="round"
+              stroke-dasharray="289"
+              stroke-dashoffset="193"
+              transform="rotate(-90 56 56)" />
+          </svg>
+          <div class="ring-label">
+            <span class="ring-pct">2 / 6</span>
+            <span class="ring-sub">Milestones</span>
+          </div>
+        </div>
+        <div class="hero-copy">
+          <h2>M1 (Database) &amp; M2 (Access &amp; Playback Tickets) Complete</h2>
+          <p>
+            All 17 Prisma migrations are live on Neon, Arvan S3 buckets are configured and verified,
+            Doppler injects <code>dev_personal</code> automatically on <code>pnpm run dev</code>, and M2's
+            endpoints + 22 new tests pass cleanly offline.
+          </p>
+          <div class="status-chips">
+            <span class="chip ok">Build: tsc 0 errors</span>
+            <span class="chip ok">Tests: 39 / 39 passing</span>
+            <span class="chip ok">Neon DB: Up to date</span>
+            <span class="chip warn">M2 awaiting git commit</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card kpi-grid">
+        <div class="kpi">
+          <div class="kpi-val" style="color: var(--green);">17 / 17</div>
+          <div class="kpi-lbl">Migrations deployed on Neon</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-val" style="color: var(--cyan);">39 / 39</div>
+          <div class="kpi-lbl">Vitest tests across 9 files</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-val" style="color: var(--purple);">2 / 2</div>
+          <div class="kpi-lbl">Arvan S3 buckets verified</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-val" style="color: var(--amber);">4 / 4</div>
+          <div class="kpi-lbl">Doppler configs synced</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE MILESTONE STEPPER -->
+    <div class="stepper" id="stepper"></div>
+
+    <!-- TAB 1: OVERVIEW & SELECTED MILESTONE -->
+    <section class="tab-panel active" id="tab-overview">
+      <div class="grid-2">
+        <div class="card" id="milestone-detail"></div>
+
+        <div class="card">
+          <div class="section-title">
+            <span>Completed Foundation (Before &amp; During M1–M2)</span>
+            <span class="chip ok">Verified</span>
+          </div>
+          <ul class="bullet-list">
+            <li><strong>3-Tier Architecture:</strong> Clean separation into <code>src/routes</code> → <code>src/controllers</code> → <code>src/services</code> → <code>src/repositories</code>, keeping crypto/JWT utilities stateless in <code>utils/</code>.</li>
+            <li><strong>Schema &amp; Data Hardening:</strong> Added <code>Section</code>, <code>Lesson</code>, <code>LessonKey</code> (with <code>authTag</code> for AES-256-GCM), <code>LessonProgress</code>, <code>Style</code>, <code>CourseStyle</code>, <code>ContentBlock</code>, <code>InstructorProfile</code>, <code>Course.publishedAt</code>, and non-unique position indexes for safe soft-deletes &amp; reordering.</li>
+            <li><strong>Doppler DX:</strong> <code>pnpm run dev</code> runs via <code>doppler run --project worldkarate-backend --config dev_personal</code> (with <code>dev:local</code> fallback). <code>PLAYBACK_TOKEN_SECRET</code> generated across <code>dev</code>, <code>dev_personal</code>, <code>stg</code>, <code>prd</code>.</li>
+            <li><strong>S3 Security Check:</strong> Private bucket (<code>worldkarate</code>) and public bucket (<code>worldkarate-content</code>) both pass authenticated checks; anonymous bucket listing verified blocked (<code>403</code>).</li>
+            <li><strong>M2 Streaming Entry Points:</strong> Built <code>optionalAuthorization</code>, HS256 10-minute tickets, <code>canPlay</code> access rules, <code>GET /course/:id/outline</code>, and <code>GET /course/:id/lesson/:lessonId/playback</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: FILES & 3-TIER ARCHITECTURE -->
+    <section class="tab-panel" id="tab-architecture">
+      <div class="card">
+        <div class="section-title">
+          <span>Video Platform &amp; Core Files Built So Far</span>
+          <span id="file-count" style="font-size:12px;color:var(--muted);font-family:var(--mono);"></span>
+        </div>
+        <div class="filter-bar">
+          <input id="file-search" class="search" type="search" placeholder="Filter files by path, layer, or responsibility..." />
+          <div id="layer-pills" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+        </div>
+        <div class="file-grid" id="file-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: INFRA, TESTS & GIT -->
+    <section class="tab-panel" id="tab-infra">
+      <div class="grid-2">
+        <div class="card">
+          <div class="section-title"><span>Infrastructure &amp; Secrets Status</span></div>
+          <div class="infra-item">
+            <div class="infra-head"><span>Neon PostgreSQL (<code>worldkarate-db</code>)</span><span class="chip ok">Connected &amp; Synced</span></div>
+            <div class="infra-detail">17 migrations applied. Conditional SSL in <code>prisma/db.ts</code> supports both cloud SSL and local non-SSL Postgres.</div>
+          </div>
+          <div class="infra-item">
+            <div class="infra-head"><span>ArvanCloud S3 (<code>ir-central1</code>)</span><span class="chip ok">Verified</span></div>
+            <div class="infra-detail"><code>worldkarate</code> (private, 200 OK signed) + <code>worldkarate-content</code> (public media, 200 OK signed, anon ListBucket disabled → 403).</div>
+          </div>
+          <div class="infra-item">
+            <div class="infra-head"><span>Doppler Secrets (<code>worldkarate-backend</code>)</span><span class="chip info">dev_personal default</span></div>
+            <div class="infra-detail"><code>PLAYBACK_TOKEN_SECRET</code> set in all environments. <strong>Still needed later:</strong> <code>KEYS_MAIN_KEY</code> (M3) and <code>PIPELINE_WORKER_TOKEN</code> (M5).</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title"><span>Test Suite (39 / 39 Passing)</span><span class="chip ok">Vitest</span></div>
+          <div id="tests-list"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>Recent Git Commits &amp; Pending Working Tree</span>
+          <span class="chip warn">Local commits not pushed</span>
+        </div>
+        <div id="commits-list"></div>
+        <div class="infra-item" style="margin-top:12px;margin-bottom:0;">
+          <div class="infra-head"><span>Uncommitted Changes Ready for Review</span><span class="tag t-uncommitted">Uncommitted</span></div>
+          <div class="infra-detail">
+            M2 code &amp; tests (<code>utils/playbackTicket.ts</code>, <code>middleware/optionalAuthorization.ts</code>,
+            <code>src/repositories/playback.repository.ts</code>, <code>src/services/playback.service.ts</code>,
+            <code>src/controllers/playback.controller.ts</code>, <code>src/routes/course.routes.ts</code>,
+            <code>tests/setupEnv.ts</code>, <code>tests/playbackTicket.test.ts</code>,
+            <code>tests/optionalAuthorization.test.ts</code>, <code>tests/playbackService.test.ts</code>, compiled <code>dist/</code>) + docs
+            (<code>docs/API_BIG_PICTURE.html</code>, <code>docs/PROGRESS_REPORT.html</code>).
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: WHAT'S NEXT -->
+    <section class="tab-panel" id="tab-roadmap">
+      <div class="grid-2">
+        <div class="roadmap-box">
+          <div class="section-title"><span>Immediate Next: Commit M2 &amp; Build M3</span><span class="chip info">Up Next</span></div>
+          <ul class="bullet-list">
+            <li><strong>1. Commit M2</strong> once you're happy with the files.</li>
+            <li><strong>2. Add <code>KEYS_MAIN_KEY</code></strong> (32-byte AES-256 key) to Doppler for M3.</li>
+            <li><strong>3. Build M3 (Manifest &amp; Key Delivery):</strong> Arvan S3 helper (fetch <code>master.m3u8</code> + sign 10-min <code>.ts</code> URLs), AES-256-GCM wrap/unwrap using <code>wrappedKey + iv + authTag</code>, and <code>GET /course/:id/lesson/:lessonId/manifest</code> + <code>/key</code>.</li>
+            <li><strong>4. Build M4 (Watch Progress):</strong> <code>PUT /course/:id/lesson/:lessonId/progress</code> with automatic completion at <code>durationSec - 5</code>.</li>
+            <li><strong>5. Build M5 (Pipeline + CLI):</strong> <code>/pipeline/pending</code>, <code>/claim/:id</code>, <code>/complete/:id</code>, <code>/fail/:id</code> + local FFmpeg packager (<code>wk publish</code>).</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="section-title"><span>Planned Overhauls (After M2–M5)</span><span class="chip warn">Queued</span></div>
+          <ul class="bullet-list">
+            <li><strong>Phone-Only Auth &amp; Registration Overhaul:</strong> Migrate <code>User</code> identity from email+password to normalized Iranian mobile numbers + SMS OTP provider, update <code>authorization</code> to look up by <code>user.id</code>, and update ZarinPal checkout to use mobile. <em>(M2 already supports <code>id</code> JWT claims so nothing in M2–M5 breaks.)</em></li>
+            <li><strong>Course Authoring &amp; Catalog Overhaul:</strong> Replace legacy <code>Course</code> CRUD with full Section/Lesson/ContentBlock/Style/InstructorProfile endpoints, direct S3 raw upload pre-signing, draft publishing, and soft deletes.</li>
+            <li><strong>Arvan Public Bucket Policy Reminder:</strong> Keep anonymous <code>ListBucket</code> blocked (403) while allowing anonymous <code>GetObject</code> on <code>media/*</code> when marketing covers/trailers go live.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const MILESTONES = [
+      {
+        id: "M1",
+        title: "Schema & DB Sync",
+        status: "done",
+        badge: "DONE",
+        summary: "Course publishing, sections, lessons, isolated LessonKey (with authTag), progress, styles, content blocks, and Neon sync.",
+        items: [
+          "Added authTag Bytes to LessonKey for AES-256-GCM integrity.",
+          "Fixed Course.updatedAt default in migration #2 and replaced unique position indexes with normal indexes for safe soft-deletes.",
+          "Deployed all 17 migrations to Neon (worldkarate-db) and regenerated Prisma Client v7.10.0."
+        ]
+      },
+      {
+        id: "M2",
+        title: "Outline & Playback Tickets",
+        status: "done",
+        badge: "DONE (UNCOMMITTED)",
+        summary: "Guest-safe optional auth, 10-min HS256 playback tickets, pure canPlay resolver, /outline, and /playback.",
+        items: [
+          "optionalAuthorization middleware (supports both id & email claims, never 403).",
+          "Stateless utils/playbackTicket.ts (HS256, PLAYBACK_TOKEN_SECRET, 600s TTL).",
+          "PlaybackService.canPlay enforces publishedAt, deletedAt, READY state, isPreview, enrollment, and instructor/admin access.",
+          "GET /course/:id/outline and GET /course/:id/lesson/:lessonId/playback + 22 offline Vitest tests."
+        ]
+      },
+      {
+        id: "M3",
+        title: "Manifest, Key & S3",
+        status: "next",
+        badge: "NEXT",
+        summary: "Arvan S3 integration, AES-256-GCM key unwrap, manifest rewriting with pre-signed .ts URLs, and raw key endpoint.",
+        items: [
+          "Add KEYS_MAIN_KEY to Doppler + AES-256-GCM wrap/unwrap helper.",
+          "Fetch master.m3u8 from private Arvan bucket, inject /key?t= URI and 10-min pre-signed .ts segment URLs.",
+          "GET /course/:id/lesson/:lessonId/manifest?t= and GET /course/:id/lesson/:lessonId/key?t= with Cache-Control: no-store."
+        ]
+      },
+      {
+        id: "M4",
+        title: "Watch Progress",
+        status: "todo",
+        badge: "PLANNED",
+        summary: "Save playback resume position and mark lessons completed near the end of the video.",
+        items: [
+          "PUT /course/:id/lesson/:lessonId/progress (auth + canPlay).",
+          "Upsert LessonProgress.positionSec and set completedAt when positionSec >= durationSec - 5."
+        ]
+      },
+      {
+        id: "M5",
+        title: "Pipeline & CLI",
+        status: "todo",
+        badge: "PLANNED",
+        summary: "Worker endpoints and local FFmpeg packaging CLI (wk publish) to encrypt and upload HLS chunks.",
+        items: [
+          "GET /pipeline/pending, POST /pipeline/claim/:lessonId, /complete/:lessonId, /fail/:lessonId.",
+          "Auth via ADMIN or dedicated PIPELINE_WORKER_TOKEN (timingSafeEqual).",
+          "FFmpeg AES-128 packager uploading ciphertext segments to private Arvan hls/ prefix."
+        ]
+      },
+      {
+        id: "M6",
+        title: "Frontend Player",
+        status: "todo",
+        badge: "FRONTEND",
+        summary: "hls.js player with silent ticket re-mint on 403 and automatic resume from saved positionSec.",
+        items: [
+          "Consume /outline and /playback from frontend.",
+          "Retry & silently refresh /playback ticket when a 10-min ticket expires mid-watch."
+        ]
+      }
+    ];
+
+    const FILES = [
+      { path: "utils/playbackTicket.ts", layer: "Utils", state: "uncommitted", desc: "Stateless HS256 playback ticket sign/verify helper (zero DB/business logic)." },
+      { path: "middleware/optionalAuthorization.ts", layer: "Middleware", state: "uncommitted", desc: "Parses auth-token cookie when present; falls back to guest cleanly." },
+      { path: "src/repositories/playback.repository.ts", layer: "Repositories", state: "uncommitted", desc: "Loads outline & playback metadata via Prisma; never selects LessonKey or masterKey." },
+      { path: "src/services/playback.service.ts", layer: "Services", state: "uncommitted", desc: "canPlay access resolver, outline filtering, and playback ticket issuance." },
+      { path: "src/controllers/playback.controller.ts", layer: "Controllers", state: "uncommitted", desc: "Strict positive-integer validation and HTTP formatting for outline & playback." },
+      { path: "src/routes/course.routes.ts", layer: "Routes", state: "uncommitted", desc: "Mounts GET /course/:id/outline and GET /course/:id/lesson/:lessonId/playback." },
+      { path: "tests/playbackTicket.test.ts", layer: "Tests", state: "uncommitted", desc: "6 tests for ticket signing, expiry, secret isolation, and malformed payloads." },
+      { path: "tests/optionalAuthorization.test.ts", layer: "Tests", state: "uncommitted", desc: "5 tests for guest pass-through, email/id cookies, and invalid/missing users." },
+      { path: "tests/playbackService.test.ts", layer: "Tests", state: "uncommitted", desc: "11 unit + Supertest route tests covering full canPlay matrix and outline." },
+      { path: "prisma/schema.prisma", layer: "Database", state: "committed", desc: "Full data model including Section, Lesson, LessonKey (authTag), LessonProgress, Style, ContentBlock." },
+      { path: "prisma/db.ts", layer: "Database", state: "committed", desc: "PrismaPg adapter with conditional SSL for cloud & local Postgres." },
+      { path: "package.json", layer: "Config", state: "committed", desc: "Runs pnpm run dev through Doppler dev_personal by default (dev:local fallback)." },
+      { path: "docs/VIDEO_PLATFORM_PLAN.md", layer: "Docs", state: "committed", desc: "Locked architecture plan updated with pre-signed .ts segment delivery." },
+      { path: "docs/API_BIG_PICTURE.html", layer: "Docs", state: "uncommitted", desc: "Interactive API blueprint of all 33 existing + planned endpoints." },
+      { path: "docs/PROGRESS_REPORT.html", layer: "Docs", state: "uncommitted", desc: "This live engineering progress dashboard." }
+    ];
+
+    const TESTS = [
+      { file: "tests/playbackService.test.ts", count: 11, tag: "M2" },
+      { file: "tests/playbackTicket.test.ts", count: 6, tag: "M2" },
+      { file: "tests/optionalAuthorization.test.ts", count: 5, tag: "M2" },
+      { file: "tests/authMiddleware.test.ts", count: 4, tag: "Core" },
+      { file: "tests/paymentService.test.ts", count: 4, tag: "Core" },
+      { file: "tests/transactionRepository.test.ts", count: 3, tag: "Core" },
+      { file: "tests/adminSeedData.test.ts", count: 3, tag: "Core" },
+      { file: "tests/authService.test.ts", count: 2, tag: "Core" },
+      { file: "tests/authControllerError.test.ts", count: 1, tag: "Core" }
+    ];
+
+    const COMMITS = [
+      { hash: "b44f164", msg: "chore(dev): run dev script via Doppler dev_personal and ignore .env.local", scope: "DX" },
+      { hash: "ec24f51", msg: "fix(db): make PrismaPg SSL conditional for local and cloud Postgres", scope: "DB" },
+      { hash: "81a13b9", msg: "fix(prisma): harden course migrations, add LessonKey authTag, and clarify HLS segment delivery", scope: "M1" },
+      { hash: "610669b", msg: "feat(course): add publish state, timestamps, pipeline fields and architecture plan", scope: "M1" },
+      { hash: "ebe4f73", msg: "feat(course): add content, style, key, progress and authoring models", scope: "M1" }
+    ];
+
+    let selectedMilestone = "M2";
+    let activeLayer = "ALL";
+    let fileQuery = "";
+
+    function renderStepper() {
+      const el = document.getElementById("stepper");
+      el.innerHTML = MILESTONES.map(m => `
+        <button type="button" class="step ${m.status} ${selectedMilestone === m.id ? "selected" : ""}" data-m="${m.id}">
+          <div class="step-head">
+            <span>${m.id}</span>
+            <span style="color:${m.status === "done" ? "#4ade80" : m.status === "next" ? "#38bdf8" : "#94a5c2"}">${m.badge}</span>
+          </div>
+          <div class="step-title">${m.title}</div>
+          <div class="step-meta">${m.items.length} deliverables</div>
+        </button>
+      `).join("");
+    }
+
+    function renderMilestoneDetail() {
+      const m = MILESTONES.find(x => x.id === selectedMilestone);
+      const chipClass = m.status === "done" ? "ok" : m.status === "next" ? "info" : "warn";
+      document.getElementById("milestone-detail").innerHTML = `
+        <div class="section-title">
+          <span>${m.id} — ${m.title}</span>
+          <span class="chip ${chipClass}">${m.badge}</span>
+        </div>
+        <p style="margin:0 0 12px;color:var(--muted);font-size:13.5px;">${m.summary}</p>
+        <ul class="bullet-list">
+          ${m.items.map(i => `<li>${i}</li>`).join("")}
+        </ul>
+      `;
+    }
+
+    function renderFiles() {
+      const layers = ["ALL", ...new Set(FILES.map(f => f.layer))];
+      document.getElementById("layer-pills").innerHTML = layers.map(l => `
+        <button type="button" class="pill ${activeLayer === l ? "active" : ""}" data-layer="${l}">${l}</button>
+      `).join("");
+
+      const filtered = FILES.filter(f => {
+        if (activeLayer !== "ALL" && f.layer !== activeLayer) return false;
+        if (fileQuery.trim()) {
+          const q = fileQuery.toLowerCase();
+          return (f.path + " " + f.layer + " " + f.desc).toLowerCase().includes(q);
+        }
+        return true;
+      });
+
+      document.getElementById("file-count").textContent = `${filtered.length} of ${FILES.length} files`;
+      document.getElementById("file-grid").innerHTML = filtered.map(f => `
+        <div class="file-card">
+          <div class="file-top">
+            <span class="file-path">${f.path}</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span class="tag t-layer">${f.layer}</span>
+            <span class="tag ${f.state === "committed" ? "t-committed" : "t-uncommitted"}">${f.state}</span>
+          </div>
+          <div class="file-desc">${f.desc}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderTestsAndCommits() {
+      document.getElementById("tests-list").innerHTML = TESTS.map(t => `
+        <div class="test-row">
+          <code>${t.file}</code>
+          <span class="tag t-layer">${t.tag}</span>
+          <span class="chip ok" style="padding:2px 9px;">${t.count} passed</span>
+        </div>
+      `).join("");
+
+      document.getElementById("commits-list").innerHTML = COMMITS.map(c => `
+        <div class="commit-row">
+          <span class="hash">${c.hash}</span>
+          <span>${c.msg}</span>
+          <span class="tag t-committed">${c.scope}</span>
+        </div>
+      `).join("");
+    }
+
+    document.addEventListener("click", (e) => {
+      const tab = e.target.closest(".tab-btn");
+      if (tab) {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        tab.classList.add("active");
+        document.getElementById("tab-" + tab.dataset.tab).classList.add("active");
+        return;
+      }
+
+      const step = e.target.closest(".step");
+      if (step) {
+        selectedMilestone = step.dataset.m;
+        renderStepper();
+        renderMilestoneDetail();
+        return;
+      }
+
+      const pill = e.target.closest(".pill");
+      if (pill) {
+        activeLayer = pill.dataset.layer;
+        renderFiles();
+      }
+    });
+
+    document.getElementById("file-search").addEventListener("input", (e) => {
+      fileQuery = e.target.value;
+      renderFiles();
+    });
+
+    renderStepper();
+    renderMilestoneDetail();
+    renderFiles();
+    renderTestsAndCommits();
+  </script>
+</body>
+</html>

@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { CourseController } from "../controllers/course.controller";
+import { PlaybackController } from "../controllers/playback.controller";
 import { authorization } from "../../middleware/authorization";
+import { optionalAuthorization } from "../../middleware/optionalAuthorization";
 import { adminAuth } from "../../middleware/adminAuth";
 import { validate } from "../../middleware/validate";
 import { asyncHandler } from "../../middleware/asyncHandler";
@@ -11,6 +13,18 @@ const router = Router();
 // Public course fetching
 router.get("/fetch-course", asyncHandler(CourseController.getAll));
 router.get("/fetch-course/:courseId", asyncHandler(CourseController.getById));
+
+// Course outline & protected video playback ticket
+router.get(
+  "/course/:id/outline",
+  optionalAuthorization,
+  asyncHandler(PlaybackController.getOutline),
+);
+router.get(
+  "/course/:id/lesson/:lessonId/playback",
+  optionalAuthorization,
+  asyncHandler(PlaybackController.getPlayback),
+);
 
 // Admin course management
 router.post(
