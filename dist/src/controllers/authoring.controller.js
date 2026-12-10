@@ -120,6 +120,20 @@ class AuthoringController {
             });
         });
     }
+    static createPublicMediaUploadUrl(req, res) {
+        return __awaiter(this, void 0, void 0, function* () {
+            const result = yield authoring_service_1.AuthoringService.createPublicMediaUploadUrl(req.body, req.user);
+            if (result.status !== 200) {
+                return res.status(result.status).json({ message: result.message });
+            }
+            return res.status(200).json({
+                uploadUrl: result.uploadUrl,
+                publicUrl: result.publicUrl,
+                objectKey: result.objectKey,
+                expiresInSec: result.expiresInSec,
+            });
+        });
+    }
     static markLessonUploaded(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
             const courseId = parsePositiveInt(req.params.id);

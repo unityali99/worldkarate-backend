@@ -364,4 +364,158 @@ describe("Authoring Routes (Sections, Lessons, Upload Handoff, Blocks, Styles, P
       { bio: "Updated bio", rank: "6th Dan" },
     );
   });
+
+  it("issues pre-signed PUT URLs and permanent public URLs via POST /media/upload-url", async () => {
+    const app = buildApp();
+
+    // Student Role.USER -> 403
+    const studentCookie = mockAuthUser(5, Role.USER, "student@example.com");
+    expect(
+      (
+        await request(app)
+          .post("/media/upload-url")
+          .set("Cookie", studentCookie)
+          .send({ scope: "course", courseId: 1, contentType: "image/webp" })
+      ).status,
+    ).toBe(403);
+
+    // Non-owner instructor on existing course -> 403
+    const otherCookie = mockAuthUser(22, Role.INSTRUCTOR, "other@example.com");
+    (AuthoringRepository.findCourseOwnership as any).mockResolvedValueOnce({
+      id: 1,
+      instructorId: 10,
+      deletedAt: null,
+    });
+    expect(
+      (
+        await request(app)
+          .post("/media/upload-url")
+          .set("Cookie", otherCookie)
+          .send({ scope: "course", courseId: 1, contentType: "image/webp" })
+      ).status,
+    ).toBe(403);
+
+    // Owner instructor with courseId (image and video) -> 200
+    const ownerCookie = mockAuthUser(10, Role.INSTRUCTOR, "owner@example.com");
+    (AuthoringRepository.findCourseOwnership as any).mockResolvedValue({
+      id: 1,
+      instructorId: 10,
+      deletedAt: null,
+    });
+
+    const courseImgRes = await request(app)
+      .post("/media/upload-url")
+      .set("Cookie", ownerCookie)
+      .send({
+        scope: "course",
+        courseId: 1,
+        contentType: "image/webp",
+        fileSizeBytes: 512_000,
+      });
+    expect(courseImgRes.status).toBe(200);
+    expect(courseImgRes.body.expiresInSec).toBe(900);
+    expect(courseImgRes.body.objectKey).toMatch(
+      /^media\/courses\/1\/[0-9a-f]{24}\.webp$/,
+    );
+    expect(courseImgRes.body.uploadUrl).toContain(
+      `https://s3.ir-central1.arvanstorage.ir/worldkarate-content/${courseImgRes.body.objectKey}?`,
+    );
+    expect(courseImgRes.body.uploadUrl).toContain(
+      "X-Amz-SignedHeaders=content-type%3Bhost",
+    );
+    expect(courseImgRes.body.publicUrl).toBe(
+      `https://worldkarate-content.s3.ir-central1.arvanstorage.ir/${courseImgRes.body.objectKey}`,
+    );
+
+    const courseVideoRes = await request(app)
+      .post("/media/upload-url")
+      .set("Cookie", ownerCookie)
+      .send({
+        scope: "course",
+        courseId: 1,
+        contentType: "video/mp4",
+        fileSizeBytes: 50 * 1024 * 1024,
+      });
+    expect(courseVideoRes.status).toBe(200);
+    expect(courseVideoRes.body.objectKey).toMatch(
+      /^media\/courses\/1\/[0-9a-f]{24}\.mp4$/,
+    );
+
+    // Course draft upload without courseId -> 200 under drafts/{userId}
+    const draftRes = await request(app)
+      .post("/media/upload-url")
+      .set("Cookie", ownerCookie)
+      .send({ scope: "course", contentType: "image/jpeg" });
+    expect(draftRes.status).toBe(200);
+    expect(draftRes.body.objectKey).toMatch(
+      /^media\/courses\/drafts\/10\/[0-9a-f]{24}\.jpg$/,
+    );
+    expect(draftRes.body.publicUrl).toBe(
+      `https://worldkarate-content.s3.ir-central1.arvanstorage.ir/${draftRes.body.objectKey}`,
+    );
+
+    // Instructor profile photo upload -> 200
+    const instRes = await request(app)
+      .post("/media/upload-url")
+      .set("Cookie", ownerCookie)
+      .send({ scope: "instructor", contentType: "image/png" });
+    expect(instRes.status).toBe(200);
+    expect(instRes.body.objectKey).toMatch(
+      /^media\/instructors\/10\/[0-9a-f]{24}\.png$/,
+    );
+
+    // Validation rejections -> 400
+    expect(
+      (
+        await request(app)
+          .post("/media/upload-url")
+          .set("Cookie", ownerCookie)
+          .send({ scope: "instructor", contentType: "video/mp4" })
+      ).status,
+    ).toBe(400);
+
+    expect(
+      (
+        await request(app)
+          .post("/media/upload-url")
+          .set("Cookie", ownerCookie)
+          .send({ scope: "instructor", courseId: 1, contentType: "image/png" })
+      ).status,
+    ).toBe(400);
+
+    expect(
+      (
+        await request(app)
+          .post("/media/upload-url")
+          .set("Cookie", ownerCookie)
+          .send({
+            scope: "course",
+            contentType: "image/jpeg",
+            fileSizeBytes: 11 * 1024 * 1024,
+          })
+      ).status,
+    ).toBe(400);
+
+    expect(
+      (
+        await request(app)
+          .post("/media/upload-url")
+          .set("Cookie", ownerCookie)
+          .send({
+            scope: "course",
+            contentType: "video/mp4",
+            fileSizeBytes: 201 * 1024 * 1024,
+          })
+      ).status,
+    ).toBe(400);
+
+    expect(
+      (
+        await request(app)
+          .post("/media/upload-url")
+          .set("Cookie", ownerCookie)
+          .send({ scope: "course", contentType: "application/pdf" })
+      ).status,
+    ).toBe(400);
+  });
 });

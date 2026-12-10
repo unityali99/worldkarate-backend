@@ -50,6 +50,76 @@ export const LessonUploadUrlSchema = z.object({
   fileSizeBytes: z.number().int().positive().optional(),
 });
 
+export const PUBLIC_MEDIA_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
+] as const;
+
+export const PUBLIC_MEDIA_VIDEO_TYPES = [
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+] as const;
+
+const MAX_PUBLIC_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_PUBLIC_VIDEO_BYTES = 200 * 1024 * 1024;
+
+export const PublicMediaUploadUrlSchema = z
+  .object({
+    scope: z.enum(["course", "instructor"], {
+      required_error: "scope is required",
+      invalid_type_error: "Unsupported media scope",
+    }),
+    courseId: z.number().int().positive().optional(),
+    contentType: z.enum(
+      [...PUBLIC_MEDIA_IMAGE_TYPES, ...PUBLIC_MEDIA_VIDEO_TYPES],
+      {
+        required_error: "contentType is required",
+        invalid_type_error: "Unsupported public media contentType",
+      },
+    ),
+    fileSizeBytes: z.number().int().positive().optional(),
+  })
+  .superRefine((data, ctx) => {
+    const isImage = (PUBLIC_MEDIA_IMAGE_TYPES as readonly string[]).includes(
+      data.contentType,
+    );
+
+    if (data.scope === "instructor") {
+      if (data.courseId !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["courseId"],
+          message: "courseId is not allowed for instructor scope",
+        });
+      }
+      if (!isImage) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["contentType"],
+          message: "Instructor media must be an image",
+        });
+      }
+    }
+
+    if (data.fileSizeBytes !== undefined) {
+      const maxBytes = isImage
+        ? MAX_PUBLIC_IMAGE_BYTES
+        : MAX_PUBLIC_VIDEO_BYTES;
+      if (data.fileSizeBytes > maxBytes) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fileSizeBytes"],
+          message: isImage
+            ? "Image file exceeds 10 MB limit"
+            : "Video file exceeds 200 MB limit",
+        });
+      }
+    }
+  });
+
 export const ContentBlocksReplaceSchema = z.object({
   target: z
     .object({
@@ -124,6 +194,21 @@ export interface LessonCreateInput {
 export type LessonUpdateInput = z.infer<typeof LessonUpdateSchema>;
 export interface LessonUploadUrlInput {
   contentType: "video/mp4" | "video/quicktime" | "video/x-matroska" | "video/webm";
+  fileSizeBytes?: number;
+}
+export type PublicMediaContentType =
+  | "image/jpeg"
+  | "image/png"
+  | "image/webp"
+  | "image/avif"
+  | "video/mp4"
+  | "video/webm"
+  | "video/quicktime";
+
+export interface PublicMediaUploadUrlInput {
+  scope: "course" | "instructor";
+  courseId?: number;
+  contentType: PublicMediaContentType;
   fileSizeBytes?: number;
 }
 export interface ContentBlocksReplaceInput {

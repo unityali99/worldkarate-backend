@@ -8,8 +8,12 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuthoringService = void 0;
+const crypto_1 = __importDefault(require("crypto"));
 const client_1 = require("@prisma/client");
 const authoring_repository_1 = require("../repositories/authoring.repository");
 const playback_service_1 = require("./playback.service");
@@ -19,6 +23,15 @@ const CONTENT_TYPE_EXTENSIONS = {
     "video/quicktime": "mov",
     "video/x-matroska": "mkv",
     "video/webm": "webm",
+};
+const PUBLIC_MEDIA_EXTENSIONS = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/avif": "avif",
+    "video/mp4": "mp4",
+    "video/webm": "webm",
+    "video/quicktime": "mov",
 };
 const UPLOAD_URL_TTL_SEC = 900;
 function isUniqueConstraintError(err) {
@@ -161,6 +174,32 @@ class AuthoringService {
                 status: 200,
                 uploadUrl,
                 masterKey,
+                expiresInSec: UPLOAD_URL_TTL_SEC,
+            };
+        });
+    }
+    static createPublicMediaUploadUrl(input, user) {
+        return __awaiter(this, void 0, void 0, function* () {
+            if (input.scope === "course" && input.courseId !== undefined) {
+                const denial = yield requireCourseOwner(input.courseId, user);
+                if (denial)
+                    return denial;
+            }
+            const prefix = (0, arvanStorage_1.getPublicMediaPrefix)();
+            const ext = PUBLIC_MEDIA_EXTENSIONS[input.contentType];
+            const token = crypto_1.default.randomBytes(12).toString("hex");
+            const objectKey = input.scope === "instructor"
+                ? `${prefix}/instructors/${user.id}/${token}.${ext}`
+                : input.courseId !== undefined
+                    ? `${prefix}/courses/${input.courseId}/${token}.${ext}`
+                    : `${prefix}/courses/drafts/${user.id}/${token}.${ext}`;
+            const uploadUrl = (0, arvanStorage_1.createPublicPresignedPutUrl)(objectKey, input.contentType, UPLOAD_URL_TTL_SEC);
+            const publicUrl = (0, arvanStorage_1.getPublicObjectUrl)(objectKey);
+            return {
+                status: 200,
+                uploadUrl,
+                publicUrl,
+                objectKey,
                 expiresInSec: UPLOAD_URL_TTL_SEC,
             };
         });

@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { LessonProcessState } from "@prisma/client";
 import { AuthoringRepository } from "../repositories/authoring.repository";
 import {
@@ -6,13 +7,20 @@ import {
   LessonCreateInput,
   LessonUpdateInput,
   LessonUploadUrlInput,
+  PublicMediaContentType,
+  PublicMediaUploadUrlInput,
   SectionCreateInput,
   SectionUpdateInput,
   StyleCreateInput,
   StyleUpdateInput,
 } from "../../schemas/Authoring";
 import { isCoursePrivileged, ViewerUser } from "./playback.service";
-import { createPresignedPutUrl } from "../../utils/arvanStorage";
+import {
+  createPresignedPutUrl,
+  createPublicPresignedPutUrl,
+  getPublicMediaPrefix,
+  getPublicObjectUrl,
+} from "../../utils/arvanStorage";
 
 const CONTENT_TYPE_EXTENSIONS: Record<
   LessonUploadUrlInput["contentType"],
@@ -22,6 +30,16 @@ const CONTENT_TYPE_EXTENSIONS: Record<
   "video/quicktime": "mov",
   "video/x-matroska": "mkv",
   "video/webm": "webm",
+};
+
+const PUBLIC_MEDIA_EXTENSIONS: Record<PublicMediaContentType, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/avif": "avif",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+  "video/quicktime": "mov",
 };
 
 const UPLOAD_URL_TTL_SEC = 900;
@@ -213,6 +231,42 @@ export class AuthoringService {
       status: 200 as const,
       uploadUrl,
       masterKey,
+      expiresInSec: UPLOAD_URL_TTL_SEC,
+    };
+  }
+
+  static async createPublicMediaUploadUrl(
+    input: PublicMediaUploadUrlInput,
+    user: ViewerUser,
+  ) {
+    if (input.scope === "course" && input.courseId !== undefined) {
+      const denial = await requireCourseOwner(input.courseId, user);
+      if (denial) return denial;
+    }
+
+    const prefix = getPublicMediaPrefix();
+    const ext = PUBLIC_MEDIA_EXTENSIONS[input.contentType];
+    const token = crypto.randomBytes(12).toString("hex");
+
+    const objectKey =
+      input.scope === "instructor"
+        ? `${prefix}/instructors/${user.id}/${token}.${ext}`
+        : input.courseId !== undefined
+          ? `${prefix}/courses/${input.courseId}/${token}.${ext}`
+          : `${prefix}/courses/drafts/${user.id}/${token}.${ext}`;
+
+    const uploadUrl = createPublicPresignedPutUrl(
+      objectKey,
+      input.contentType,
+      UPLOAD_URL_TTL_SEC,
+    );
+    const publicUrl = getPublicObjectUrl(objectKey);
+
+    return {
+      status: 200 as const,
+      uploadUrl,
+      publicUrl,
+      objectKey,
       expiresInSec: UPLOAD_URL_TTL_SEC,
     };
   }

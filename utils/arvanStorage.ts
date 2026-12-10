@@ -4,13 +4,21 @@ const DEFAULT_REGION = "ir-central1";
 const DEFAULT_SEGMENT_TTL_SEC = 600;
 const FETCH_TIMEOUT_MS = 10_000;
 
-interface StorageConfig {
+interface BucketConfig {
   endpoint: string;
   region: string;
   bucket: string;
   accessKeyId: string;
   secretAccessKey: string;
+}
+
+interface StorageConfig extends BucketConfig {
   segmentUrlTtlSeconds: number;
+}
+
+interface PublicStorageConfig extends BucketConfig {
+  baseUrl: string;
+  mediaPrefix: string;
 }
 
 function getStorageConfig(): StorageConfig {
@@ -38,6 +46,45 @@ function getStorageConfig(): StorageConfig {
     accessKeyId,
     secretAccessKey,
     segmentUrlTtlSeconds,
+  };
+}
+
+function getPublicStorageConfig(): PublicStorageConfig {
+  const endpoint = (
+    process.env.PUBLIC_STORAGE_ENDPOINT || process.env.STORAGE_ENDPOINT
+  )
+    ?.trim()
+    .replace(/\/+$/, "");
+  const bucket = process.env.PUBLIC_STORAGE_BUCKET?.trim();
+  const accessKeyId = process.env.STORAGE_ACCESS_KEY_ID?.trim();
+  const secretAccessKey = process.env.STORAGE_SECRET_ACCESS_KEY?.trim();
+  const region =
+    process.env.PUBLIC_STORAGE_REGION?.trim() ||
+    process.env.STORAGE_REGION?.trim() ||
+    DEFAULT_REGION;
+
+  if (!endpoint || !bucket || !accessKeyId || !secretAccessKey) {
+    throw new Error(
+      "Arvan S3 public storage environment variables are not configured",
+    );
+  }
+
+  const baseUrl =
+    process.env.PUBLIC_STORAGE_BASE_URL?.trim().replace(/\/+$/, "") ||
+    `${endpoint}/${encodeRfc3986(bucket)}`;
+  const rawPrefix = (process.env.PUBLIC_STORAGE_MEDIA_PREFIX || "media")
+    .trim()
+    .replace(/^\/+|\/+$/g, "");
+  const mediaPrefix = rawPrefix || "media";
+
+  return {
+    endpoint,
+    region,
+    bucket,
+    accessKeyId,
+    secretAccessKey,
+    baseUrl,
+    mediaPrefix,
   };
 }
 
@@ -81,13 +128,13 @@ function formatAmzDate(now: Date): { amzDate: string; dateStamp: string } {
 }
 
 function buildPresignedUrl(
+  cfg: BucketConfig,
   method: "GET" | "PUT",
   objectKey: string,
   expiresIn: number,
   now: Date,
   signedHeaderEntries: Array<[string, string]>,
 ): string {
-  const cfg = getStorageConfig();
   const encodedKey = encodeObjectKey(objectKey);
   const baseUrl = new URL(cfg.endpoint);
   const basePath = baseUrl.pathname.replace(/\/+$/, "");
@@ -153,7 +200,7 @@ export function createPresignedGetUrl(
       ? ttlSec
       : cfg.segmentUrlTtlSeconds;
 
-  return buildPresignedUrl("GET", objectKey, expiresIn, now, []);
+  return buildPresignedUrl(cfg, "GET", objectKey, expiresIn, now, []);
 }
 
 /**
@@ -167,9 +214,46 @@ export function createPresignedPutUrl(
   now = new Date(),
 ): string {
   const expiresIn = Number.isInteger(ttlSec) && ttlSec > 0 ? ttlSec : 900;
-  return buildPresignedUrl("PUT", objectKey, expiresIn, now, [
+  return buildPresignedUrl(getStorageConfig(), "PUT", objectKey, expiresIn, now, [
     ["content-type", contentType],
   ]);
+}
+
+/**
+ * Returns the configured key prefix for public marketing media (default "media").
+ */
+export function getPublicMediaPrefix(): string {
+  return getPublicStorageConfig().mediaPrefix;
+}
+
+/**
+ * Builds the permanent, non-presigned public URL for an object in the public
+ * Arvan S3 bucket (`worldkarate-content`).
+ */
+export function getPublicObjectUrl(objectKey: string): string {
+  const cfg = getPublicStorageConfig();
+  return `${cfg.baseUrl}/${encodeObjectKey(objectKey)}`;
+}
+
+/**
+ * Creates a path-style AWS SigV4 pre-signed PUT URL for uploading public media
+ * directly from the browser to the public Arvan S3 bucket (`worldkarate-content`).
+ */
+export function createPublicPresignedPutUrl(
+  objectKey: string,
+  contentType: string,
+  ttlSec = 900,
+  now = new Date(),
+): string {
+  const expiresIn = Number.isInteger(ttlSec) && ttlSec > 0 ? ttlSec : 900;
+  return buildPresignedUrl(
+    getPublicStorageConfig(),
+    "PUT",
+    objectKey,
+    expiresIn,
+    now,
+    [["content-type", contentType]],
+  );
 }
 
 async function signedPrivateRequest(

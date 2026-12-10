@@ -19,6 +19,8 @@ router.patch("/course/:id/lessons/:lessonId", authorization_1.authorization, adm
 router.delete("/course/:id/lessons/:lessonId", authorization_1.authorization, adminAuth_1.adminAuth, (0, asyncHandler_1.asyncHandler)(authoring_controller_1.AuthoringController.deleteLesson));
 router.post("/course/:id/lessons/:lessonId/upload-url", authorization_1.authorization, adminAuth_1.adminAuth, (0, validate_1.validate)(Authoring_1.LessonUploadUrlSchema), (0, asyncHandler_1.asyncHandler)(authoring_controller_1.AuthoringController.createLessonUploadUrl));
 router.post("/course/:id/lessons/:lessonId/upload-complete", authorization_1.authorization, adminAuth_1.adminAuth, (0, asyncHandler_1.asyncHandler)(authoring_controller_1.AuthoringController.markLessonUploaded));
+// Public media direct upload pre-sign (instructors & admins)
+router.post("/media/upload-url", authorization_1.authorization, adminAuth_1.adminAuth, (0, validate_1.validate)(Authoring_1.PublicMediaUploadUrlSchema), (0, asyncHandler_1.asyncHandler)(authoring_controller_1.AuthoringController.createPublicMediaUploadUrl));
 // Article ContentBlocks
 router.put("/course/:id/blocks", authorization_1.authorization, adminAuth_1.adminAuth, (0, validate_1.validate)(Authoring_1.ContentBlocksReplaceSchema), (0, asyncHandler_1.asyncHandler)(authoring_controller_1.AuthoringController.replaceBlocks));
 // Karate styles (public read, admin write)

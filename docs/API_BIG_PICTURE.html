@@ -544,11 +544,11 @@
   <div class="container">
     <header>
       <div class="eyebrow">WorldKarate Backend • Complete API Blueprint</div>
-      <h1>Full Backend Big Picture (Core + M2–M5 Built + Authoring)</h1>
+      <h1>Full Backend Big Picture (100% Built — Core + M2–M5 + Authoring)</h1>
       <p class="subtitle">
-        Every endpoint in the WorldKarate platform: 16 core endpoints + all 9 M2–M5 video &amp; pipeline
-        endpoints are built and tested (80/80 tests), plus the 8 planned authoring endpoints.
-        Click any endpoint to inspect its contract.
+        Every endpoint in the WorldKarate backend is implemented and verified (98/98 Vitest tests across 18 files):
+        Auth, Payments, Catalog, Protected HLS Video Delivery (M2–M3), Watch Progress (M4),
+        FFmpeg Pipeline (M5), and Full Course Authoring. Click any endpoint to inspect its contract.
       </p>
       <div class="stats" id="stats-bar"></div>
     </header>
@@ -940,7 +940,7 @@ Set-Cookie: auth-token=<refreshed JWT>; ...
   "transactionId": 42
 }`,
         errors: "400 Empty cart / invalid courses / already enrolled | 403 Not logged in",
-        notes: "Overhaul planned: block purchasing draft (publishedAt=null) or soft-deleted (deletedAt!=null) courses."
+        notes: "Validates positive integer IDs and blocks purchasing missing, draft (publishedAt=null), or soft-deleted (deletedAt!=null) courses."
       },
       {
         domain: "Payments & Newsletter",
@@ -984,16 +984,16 @@ Set-Cookie: auth-token=<refreshed JWT>; ...
         errors: "400 Invalid email | 409 Already subscribed"
       },
 
-      // ======================== EXISTING COURSE CATALOG (LIVE -> OVERHAUL) ========================
+      // ======================== COURSE CATALOG ========================
       {
-        domain: "Course Catalog (Existing)",
+        domain: "Course Catalog",
         milestone: "LIVE",
         method: "GET",
         path: "/fetch-course",
-        job: "List courses for the public catalog (will filter publishedAt != null & deletedAt = null + style filter).",
+        job: "List live public courses (filters publishedAt != null & deletedAt = null, plus optional ?style=<slug> filter).",
         roles: ["GUEST", "USER", "INSTRUCTOR", "ADMIN"],
         auth: "Public",
-        request: `// Optional future query: ?style=kata`,
+        request: `// Optional query: ?style=kata`,
         response: `200 OK
 [
   {
@@ -1003,20 +1003,21 @@ Set-Cookie: auth-token=<refreshed JWT>; ...
     "price": 4500000,
     "img": "media/courses/1/cover.jpg",
     "isForAnyStyle": false,
-    "publishedAt": "2026-11-20T12:00:00.000Z"
+    "publishedAt": "2026-11-20T12:00:00.000Z",
+    "styles": [...],
+    "instructor": { "id": 10, "firstName": "...", "instructorProfile": { ... } }
   }
 ]`,
-        errors: "500 Server error",
-        notes: "Existing endpoint works; catalog filtering for publishedAt/deletedAt/styles will be added in overhaul."
+        errors: "500 Server error"
       },
       {
-        domain: "Course Catalog (Existing)",
+        domain: "Course Catalog",
         milestone: "LIVE",
         method: "GET",
         path: "/fetch-course/:courseId",
-        job: "Fetch single course details (will include styles, ContentBlock article, and InstructorProfile).",
+        job: "Fetch single course details with styles, ContentBlock article, and InstructorProfile (owner/Admin can preview drafts).",
         roles: ["GUEST", "USER", "INSTRUCTOR", "ADMIN"],
-        auth: "Public",
+        auth: "Optional Cookie (optionalAuthorization)",
         request: `// Path param: courseId = 1`,
         response: `200 OK
 {
@@ -1029,10 +1030,10 @@ Set-Cookie: auth-token=<refreshed JWT>; ...
   "blocks": [...],
   "instructor": { "firstName": "...", "instructorProfile": { "bio": "...", "rank": "5th Dan" } }
 }`,
-        errors: "404 Course not found (or draft/deleted)"
+        errors: "400 Invalid courseId | 404 Course not found, soft-deleted, or unpublished draft"
       },
       {
-        domain: "Course Catalog (Existing)",
+        domain: "Course Catalog",
         milestone: "LIVE",
         method: "GET",
         path: "/user/fetch-course",
@@ -1047,11 +1048,28 @@ Set-Cookie: auth-token=<refreshed JWT>; ...
         errors: "403 Not logged in"
       },
       {
-        domain: "Course Catalog (Existing)",
+        domain: "Course Catalog",
+        milestone: "AUTHORING",
+        method: "GET",
+        path: "/instructor/courses",
+        job: "List all non-deleted courses (including drafts) scoped to the instructor, or all courses for ADMIN.",
+        roles: ["INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie + adminAuth",
+        request: `// No body or params`,
+        response: `200 OK
+{
+  "courses": [
+    { "id": 1, "title": "Shotokan Kata Mastery", "publishedAt": null, "styles": [...] }
+  ]
+}`,
+        errors: "403 Not Instructor/Admin"
+      },
+      {
+        domain: "Course Catalog",
         milestone: "LIVE",
         method: "POST",
         path: "/create-course",
-        job: "Create a new course (draft by default once publishedAt=null is enforced; sets instructorId).",
+        job: "Create a new draft course (publishedAt = null), optionally attaching styleIds and setting instructorId.",
         roles: ["INSTRUCTOR", "ADMIN"],
         auth: "auth-token Cookie + adminAuth",
         request: `{
@@ -1059,44 +1077,45 @@ Set-Cookie: auth-token=<refreshed JWT>; ...
   "description": "Complete footwork and timing drills...",
   "price": 3000000,
   "img": "media/courses/2/cover.jpg",
-  "link": "optional-or-legacy"
+  "isForAnyStyle": false,
+  "styleIds": [1]
 }`,
         response: `200 OK
 {
   "status": 200,
   "message": "دوره با موفقیت ایجاد شد",
-  "course": { "id": 2, "title": "Kumite Footwork", ... }
+  "course": { "id": 2, "title": "Kumite Footwork", "publishedAt": null, ... }
 }`,
         errors: "400 Validation error | 403 Not Instructor/Admin"
       },
       {
-        domain: "Course Catalog (Existing)",
+        domain: "Course Catalog",
         milestone: "LIVE",
         method: "DELETE",
         path: "/delete-course/:courseId",
-        job: "Retire a course (overhaul changes hard delete to soft delete: deletedAt = NOW() to protect purchases).",
+        job: "Soft-delete and unpublish a course (deletedAt = NOW(), publishedAt = null) so purchase history survives.",
         roles: ["INSTRUCTOR", "ADMIN"],
-        auth: "auth-token Cookie + adminAuth (+ ownership check in overhaul)",
+        auth: "auth-token Cookie + adminAuth + ownership check",
         request: `// Path param: courseId = 2`,
         response: `200 OK
 {
   "status": 200,
   "message": "دوره با موفقیت حذف شد"
 }`,
-        errors: "403 Unauthorized | 404 Not found"
+        errors: "400 Invalid courseId | 403 Unauthorized | 404 Not found"
       },
       {
-        domain: "Course Catalog (Existing)",
+        domain: "Course Catalog",
         milestone: "LIVE",
         method: "GET",
         path: "/admin/fetch-course/:email",
         job: "Lookup courses a specific student is enrolled in by email.",
         roles: ["ADMIN"],
-        auth: "auth-token Cookie + adminAuth (tighten to ADMIN only in overhaul)",
+        auth: "auth-token Cookie + requireAdmin (ADMIN only)",
         request: `// Path param: email = student@example.com`,
         response: `200 OK
 [ { "id": 1, "title": "Shotokan Kata Mastery", ... } ]`,
-        errors: "400 User not found | 403 Access denied"
+        errors: "400 User not found | 403 Not ADMIN"
       },
 
       // ======================== VIDEO STREAMING (M2 & M3) ========================
@@ -1233,10 +1252,11 @@ Cache-Control: no-store
         milestone: "M5",
         method: "GET",
         path: "/pipeline/pending",
-        job: "List lessons with processState = UPLOADED or stale PROCESSING (> 30 min) waiting to be transcoded.",
+        job: "List lessons with processState = UPLOADED or stale PROCESSING (> 30 min), with optional ?courseId= filter.",
         roles: ["ADMIN", "WORKER"],
         auth: "Bearer PIPELINE_WORKER_TOKEN (timingSafeEqual) or ADMIN cookie",
-        request: `Authorization: Bearer <PIPELINE_WORKER_TOKEN>`,
+        request: `Authorization: Bearer <PIPELINE_WORKER_TOKEN>
+// Optional query: ?courseId=1`,
         response: `200 OK
 {
   "pending": [
@@ -1250,7 +1270,7 @@ Cache-Control: no-store
     }
   ]
 }`,
-        errors: "403 Missing/invalid worker token or non-ADMIN user"
+        errors: "400 Invalid courseId | 403 Missing/invalid worker token or non-ADMIN user"
       },
       {
         domain: "Video Pipeline (Worker)",
@@ -1310,15 +1330,15 @@ Cache-Control: no-store
         errors: "400 Invalid lessonId or failureInfo | 403 Unauthorized | 404 Lesson not found | 409 Lesson already READY/FAILED"
       },
 
-      // ======================== PLANNED AUTHORING OVERHAUL ========================
+      // ======================== COURSE AUTHORING (BUILT) ========================
       {
-        domain: "Course Authoring (Planned Overhaul)",
+        domain: "Course Authoring",
         milestone: "AUTHORING",
         method: "PATCH",
         path: "/course/:id",
         job: "Update course title, description, price, cover img, styleIds, and isForAnyStyle.",
         roles: ["INSTRUCTOR", "ADMIN"],
-        auth: "auth-token Cookie + ownership check (instructorId === req.user.id or ADMIN)",
+        auth: "auth-token Cookie + adminAuth + ownership check",
         request: `{
   "title": "Shotokan Kata Mastery",
   "price": 5200000,
@@ -1327,31 +1347,31 @@ Cache-Control: no-store
 }`,
         response: `200 OK
 { "course": { "id": 1, ... } }`,
-        errors: "403 Not owner/Admin | 404 Course not found"
+        errors: "400 Validation error | 403 Not owner/Admin | 404 Course not found"
       },
       {
-        domain: "Course Authoring (Planned Overhaul)",
+        domain: "Course Authoring",
         milestone: "AUTHORING",
         method: "POST",
         path: "/course/:id/publish",
-        job: "Toggle course visibility: publish (publishedAt = NOW()) or unpublish back to draft (publishedAt = null).",
+        job: "Toggle course visibility: publish (publishedAt = NOW(), requires >= 1 READY lesson) or unpublish back to draft.",
         roles: ["INSTRUCTOR", "ADMIN"],
-        auth: "auth-token Cookie + ownership check",
+        auth: "auth-token Cookie + adminAuth + ownership check",
         request: `{
   "published": true
 }`,
         response: `200 OK
-{ "id": 1, "publishedAt": "2026-12-09T00:15:00.000Z" }`,
+{ "course": { "id": 1, "publishedAt": "2026-12-10T18:00:00.000Z", ... } }`,
         errors: "400 Course has no READY lessons | 403 Not owner/Admin | 404 Not found"
       },
       {
-        domain: "Course Authoring (Planned Overhaul)",
+        domain: "Course Authoring",
         milestone: "AUTHORING",
         method: "POST",
         path: "/course/:id/sections",
-        job: "Create a section inside a course (also PATCH /sections/:sectionId and DELETE /sections/:sectionId for edit/reorder/soft-delete).",
+        job: "Create a section inside a course.",
         roles: ["INSTRUCTOR", "ADMIN"],
-        auth: "auth-token Cookie + ownership check",
+        auth: "auth-token Cookie + adminAuth + ownership check",
         request: `{
   "title": "Module 1: Stances",
   "description": "Core balance and hip rotation",
@@ -1360,16 +1380,45 @@ Cache-Control: no-store
 }`,
         response: `201 Created
 { "section": { "id": 10, "courseId": 1, "position": 1, ... } }`,
-        errors: "400 Validation error | 403 Not owner/Admin"
+        errors: "400 Validation error | 403 Not owner/Admin | 404 Course not found"
       },
       {
-        domain: "Course Authoring (Planned Overhaul)",
+        domain: "Course Authoring",
+        milestone: "AUTHORING",
+        method: "PATCH",
+        path: "/course/:id/sections/:sectionId",
+        job: "Update or reorder a section belonging to course :id.",
+        roles: ["INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie + adminAuth + ownership check",
+        request: `{
+  "title": "Module 1: Stances & Footwork",
+  "position": 2
+}`,
+        response: `200 OK
+{ "section": { "id": 10, "courseId": 1, "position": 2, ... } }`,
+        errors: "400 Validation error | 403 Not owner/Admin | 404 Section/course not found"
+      },
+      {
+        domain: "Course Authoring",
+        milestone: "AUTHORING",
+        method: "DELETE",
+        path: "/course/:id/sections/:sectionId",
+        job: "Soft-delete a section (sets deletedAt).",
+        roles: ["INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie + adminAuth + ownership check",
+        request: `// Path params: id = 1, sectionId = 10`,
+        response: `200 OK
+{ "success": true }`,
+        errors: "400 Invalid IDs | 403 Not owner/Admin | 404 Section/course not found"
+      },
+      {
+        domain: "Course Authoring",
         milestone: "AUTHORING",
         method: "POST",
         path: "/course/:id/sections/:sectionId/lessons",
-        job: "Create a lesson inside a section (paired with PATCH/DELETE /lessons/:lessonId for metadata, isPreview, reorder, soft-delete).",
+        job: "Create a lesson inside a section (starts with processState = NONE).",
         roles: ["INSTRUCTOR", "ADMIN"],
-        auth: "auth-token Cookie + ownership check",
+        auth: "auth-token Cookie + adminAuth + ownership check",
         request: `{
   "title": "Zenkutsu Dachi",
   "description": "Front stance mechanics",
@@ -1378,36 +1427,103 @@ Cache-Control: no-store
 }`,
         response: `201 Created
 { "lesson": { "id": 101, "processState": "NONE", ... } }`,
-        errors: "403 Not owner/Admin | 404 Section not found"
+        errors: "400 Validation error | 403 Not owner/Admin | 404 Section not found"
       },
       {
-        domain: "Course Authoring (Planned Overhaul)",
+        domain: "Course Authoring",
+        milestone: "AUTHORING",
+        method: "PATCH",
+        path: "/course/:id/lessons/:lessonId",
+        job: "Update lesson title, description, coverImg, position, or isPreview flag.",
+        roles: ["INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie + adminAuth + ownership check",
+        request: `{
+  "title": "Zenkutsu Dachi (Updated)",
+  "isPreview": false
+}`,
+        response: `200 OK
+{ "lesson": { "id": 101, ... } }`,
+        errors: "400 Validation error | 403 Not owner/Admin | 404 Lesson not found"
+      },
+      {
+        domain: "Course Authoring",
+        milestone: "AUTHORING",
+        method: "DELETE",
+        path: "/course/:id/lessons/:lessonId",
+        job: "Soft-delete a lesson (sets deletedAt).",
+        roles: ["INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie + adminAuth + ownership check",
+        request: `// Path params: id = 1, lessonId = 101`,
+        response: `200 OK
+{ "success": true }`,
+        errors: "400 Invalid IDs | 403 Not owner/Admin | 404 Lesson not found"
+      },
+      {
+        domain: "Course Authoring",
         milestone: "AUTHORING",
         method: "POST",
         path: "/course/:id/lessons/:lessonId/upload-url",
-        job: "Issue a short-lived pre-signed S3 PUT URL for uploading raw video directly from browser to private Arvan bucket (masters/{cid}/{lid}.mp4), then mark UPLOADED.",
+        job: "Set masterKey (masters/{cid}/{lid}.{ext}) and issue a 15-min SigV4 pre-signed S3 PUT URL for raw video upload.",
         roles: ["INSTRUCTOR", "ADMIN"],
-        auth: "auth-token Cookie + ownership check",
+        auth: "auth-token Cookie + adminAuth + ownership check",
         request: `{
   "contentType": "video/mp4",
   "fileSizeBytes": 245000000
 }`,
         response: `200 OK
 {
-  "uploadUrl": "https://worldkarate.s3.ir-central1.arvanstorage.ir/masters/1/101.mp4?X-Amz-...",
-  "masterKey": "masters/1/101.mp4"
+  "uploadUrl": "https://s3.ir-central1.arvanstorage.ir/worldkarate/masters/1/101.mp4?X-Amz-...",
+  "masterKey": "masters/1/101.mp4",
+  "expiresInSec": 900
 }`,
-        errors: "400 Unsupported content type | 403 Not owner/Admin",
-        notes: "Once browser PUT finishes, client notifies backend (or confirmation endpoint) to set processState = UPLOADED."
+        errors: "400 Unsupported contentType | 403 Not owner/Admin | 404 Not found | 409 Currently PROCESSING"
       },
       {
-        domain: "Course Authoring (Planned Overhaul)",
+        domain: "Course Authoring",
+        milestone: "AUTHORING",
+        method: "POST",
+        path: "/course/:id/lessons/:lessonId/upload-complete",
+        job: "Confirm browser PUT finished; transitions lesson to processState = UPLOADED for M5 wk:publish packaging.",
+        roles: ["INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie + adminAuth + ownership check",
+        request: `// No body required`,
+        response: `200 OK
+{ "lesson": { "id": 101, "processState": "UPLOADED", ... } }`,
+        errors: "400 masterKey missing | 403 Not owner/Admin | 404 Not found | 409 Currently PROCESSING"
+      },
+      {
+        domain: "Course Authoring",
+        milestone: "AUTHORING",
+        method: "POST",
+        path: "/media/upload-url",
+        job: "Issue a 15-min SigV4 pre-signed S3 PUT URL for direct browser upload to the public bucket (worldkarate-content) and return the permanent, non-presigned publicUrl for covers, trailers, or instructor avatars.",
+        roles: ["INSTRUCTOR", "ADMIN"],
+        auth: "auth-token Cookie + adminAuth (+ course ownership check when courseId supplied)",
+        request: `{
+  "scope": "course",
+  "courseId": 1,
+  "contentType": "image/webp",
+  "fileSizeBytes": 512000
+}
+// scope: "course" (courseId optional for drafts; allows images ≤10MB & videos ≤200MB)
+// scope: "instructor" (no courseId; images ≤10MB only)`,
+        response: `200 OK
+{
+  "uploadUrl": "https://s3.ir-central1.arvanstorage.ir/worldkarate-content/media/courses/1/a1b2c3d4e5f6a1b2c3d4e5f6.webp?X-Amz-...",
+  "publicUrl": "https://worldkarate-content.s3.ir-central1.arvanstorage.ir/media/courses/1/a1b2c3d4e5f6a1b2c3d4e5f6.webp",
+  "objectKey": "media/courses/1/a1b2c3d4e5f6a1b2c3d4e5f6.webp",
+  "expiresInSec": 900
+}`,
+        errors: "400 Invalid scope/contentType/size limit | 403 Not owner/Admin | 404 Course not found"
+      },
+      {
+        domain: "Course Authoring",
         milestone: "AUTHORING",
         method: "PUT",
         path: "/course/:id/blocks",
-        job: "Replace/reorder article ContentBlocks (HEADING, TEXT, IMAGE, VIDEO) attached to a course, section, or lesson.",
+        job: "Replace/reorder article ContentBlocks (HEADING, TEXT, IMAGE, VIDEO) attached to one course, section, or lesson.",
         roles: ["INSTRUCTOR", "ADMIN"],
-        auth: "auth-token Cookie + ownership check",
+        auth: "auth-token Cookie + adminAuth + ownership check",
         request: `{
   "target": { "courseId": 1 },
   "blocks": [
@@ -1418,16 +1534,16 @@ Cache-Control: no-store
 }`,
         response: `200 OK
 { "blocks": [ ... ] }`,
-        errors: "400 Must target exactly one of courseId/sectionId/lessonId | 403 Not owner/Admin"
+        errors: "400 Must target exactly one of courseId/sectionId/lessonId | 403 Not owner/Admin | 404 Target not found"
       },
       {
-        domain: "Course Authoring (Planned Overhaul)",
+        domain: "Course Authoring",
         milestone: "AUTHORING",
         method: "GET",
         path: "/styles",
-        job: "List available karate styles (kata, kumite, self-defence) for course filtering and instructor forms.",
+        job: "List available karate styles (kata, kumite, self-defence) ordered by name.",
         roles: ["GUEST", "USER", "INSTRUCTOR", "ADMIN"],
-        auth: "Public (ADMIN uses POST /styles to add/rename styles)",
+        auth: "Public",
         request: `// No body required`,
         response: `200 OK
 [
@@ -1437,21 +1553,86 @@ Cache-Control: no-store
         errors: "500 Server error"
       },
       {
-        domain: "Course Authoring (Planned Overhaul)",
+        domain: "Course Authoring",
+        milestone: "AUTHORING",
+        method: "POST",
+        path: "/styles",
+        job: "Create a new karate style (ADMIN only).",
+        roles: ["ADMIN"],
+        auth: "auth-token Cookie + requireAdmin",
+        request: `{
+  "name": "کومیته",
+  "slug": "kumite"
+}`,
+        response: `201 Created
+{ "style": { "id": 2, "name": "کومیته", "slug": "kumite" } }`,
+        errors: "400 Validation error | 403 Not ADMIN | 409 Duplicate name or slug"
+      },
+      {
+        domain: "Course Authoring",
+        milestone: "AUTHORING",
+        method: "PATCH",
+        path: "/styles/:styleId",
+        job: "Rename or update a karate style (ADMIN only).",
+        roles: ["ADMIN"],
+        auth: "auth-token Cookie + requireAdmin",
+        request: `{
+  "name": "کومیته پیشرفته"
+}`,
+        response: `200 OK
+{ "style": { "id": 2, "name": "کومیته پیشرفته", "slug": "kumite" } }`,
+        errors: "400 Validation error | 403 Not ADMIN | 404 Not found | 409 Duplicate"
+      },
+      {
+        domain: "Course Authoring",
+        milestone: "AUTHORING",
+        method: "DELETE",
+        path: "/styles/:styleId",
+        job: "Delete a karate style (ADMIN only).",
+        roles: ["ADMIN"],
+        auth: "auth-token Cookie + requireAdmin",
+        request: `// Path param: styleId = 2`,
+        response: `200 OK
+{ "success": true }`,
+        errors: "400 Invalid styleId | 403 Not ADMIN | 404 Not found"
+      },
+      {
+        domain: "Course Authoring",
+        milestone: "AUTHORING",
+        method: "GET",
+        path: "/instructors/:id/profile",
+        job: "Fetch public instructor biography, photo, and rank.",
+        roles: ["GUEST", "USER", "INSTRUCTOR", "ADMIN"],
+        auth: "Public",
+        request: `// Path param: id = 10`,
+        response: `200 OK
+{
+  "profile": {
+    "userId": 10,
+    "bio": "20 years of Shotokan coaching...",
+    "photo": "media/instructors/10.jpg",
+    "rank": "5th Dan WKF",
+    "user": { "id": 10, "firstName": "...", "lastName": "...", "role": "INSTRUCTOR" }
+  }
+}`,
+        errors: "400 Invalid ID | 404 Profile not found"
+      },
+      {
+        domain: "Course Authoring",
         milestone: "AUTHORING",
         method: "PUT",
         path: "/instructor/profile",
-        job: "Create or update the logged-in instructor's InstructorProfile (bio, photo, rank); paired with public GET /instructors/:id/profile.",
+        job: "Create or update the logged-in instructor's InstructorProfile (bio, photo, rank).",
         roles: ["INSTRUCTOR", "ADMIN"],
-        auth: "auth-token Cookie + INSTRUCTOR/ADMIN role",
+        auth: "auth-token Cookie + adminAuth",
         request: `{
   "bio": "20 years of Shotokan coaching...",
   "photo": "media/instructors/7.jpg",
   "rank": "5th Dan WKF"
 }`,
         response: `200 OK
-{ "userId": 7, "bio": "...", "photo": "media/instructors/7.jpg", "rank": "5th Dan WKF" }`,
-        errors: "400 Validation error | 403 Not an instructor"
+{ "profile": { "userId": 7, "bio": "...", "photo": "media/instructors/7.jpg", "rank": "5th Dan WKF" } }`,
+        errors: "400 Validation error | 403 Not Instructor/Admin"
       }
     ];
 
@@ -1477,11 +1658,12 @@ Cache-Control: no-store
     function renderStats() {
       const builtVideo = ENDPOINTS.filter(e => ["M2", "M3", "M4", "M5"].includes(e.milestone)).length;
       const coreLive = ENDPOINTS.filter(e => e.milestone === "LIVE").length;
+      const authoringBuilt = ENDPOINTS.filter(e => e.milestone === "AUTHORING").length;
       const counts = {
-        Total: ENDPOINTS.length,
-        "Built (Core + M2–M5)": coreLive + builtVideo,
-        "M2–M5 Video (Built)": builtVideo,
-        "Authoring (Planned)": ENDPOINTS.filter(e => e.milestone === "AUTHORING").length
+        "Total Built": ENDPOINTS.length,
+        "Core Live": coreLive,
+        "M2–M5 Video": builtVideo,
+        "Course Authoring": authoringBuilt
       };
       const bar = document.getElementById("stats-bar");
       bar.innerHTML = Object.entries(counts)
@@ -1556,7 +1738,7 @@ Cache-Control: no-store
               <span class="ep-path">${escapeHtml(ep.path)}</span>
               <span class="ep-job">${escapeHtml(ep.job)}</span>
               <span class="ep-badges">
-                ${["M2", "M3", "M4", "M5"].includes(ep.milestone) ? `<span class="badge b-DONE">BUILT</span>` : ""}
+                ${["M2", "M3", "M4", "M5", "AUTHORING"].includes(ep.milestone) ? `<span class="badge b-DONE">BUILT</span>` : ""}
                 <span class="badge b-${ep.milestone}">${ep.milestone}</span>
                 ${roleTags}
               </span>

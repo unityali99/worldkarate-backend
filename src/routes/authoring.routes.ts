@@ -11,6 +11,7 @@ import {
   LessonCreateSchema,
   LessonUpdateSchema,
   LessonUploadUrlSchema,
+  PublicMediaUploadUrlSchema,
   SectionCreateSchema,
   SectionUpdateSchema,
   StyleCreateSchema,
@@ -74,6 +75,15 @@ router.post(
   authorization,
   adminAuth,
   asyncHandler(AuthoringController.markLessonUploaded),
+);
+
+// Public media direct upload pre-sign (instructors & admins)
+router.post(
+  "/media/upload-url",
+  authorization,
+  adminAuth,
+  validate(PublicMediaUploadUrlSchema),
+  asyncHandler(AuthoringController.createPublicMediaUploadUrl),
 );
 
 // Article ContentBlocks

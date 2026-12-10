@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.InstructorProfileSchema = exports.StyleUpdateSchema = exports.StyleCreateSchema = exports.ContentBlocksReplaceSchema = exports.LessonUploadUrlSchema = exports.LessonUpdateSchema = exports.LessonCreateSchema = exports.SectionUpdateSchema = exports.SectionCreateSchema = void 0;
+exports.InstructorProfileSchema = exports.StyleUpdateSchema = exports.StyleCreateSchema = exports.ContentBlocksReplaceSchema = exports.PublicMediaUploadUrlSchema = exports.PUBLIC_MEDIA_VIDEO_TYPES = exports.PUBLIC_MEDIA_IMAGE_TYPES = exports.LessonUploadUrlSchema = exports.LessonUpdateSchema = exports.LessonCreateSchema = exports.SectionUpdateSchema = exports.SectionCreateSchema = void 0;
 const client_1 = require("@prisma/client");
 const zod_1 = require("zod");
 exports.SectionCreateSchema = zod_1.z.object({
@@ -43,6 +43,65 @@ exports.LessonUploadUrlSchema = zod_1.z.object({
         invalid_type_error: "Unsupported video contentType",
     }),
     fileSizeBytes: zod_1.z.number().int().positive().optional(),
+});
+exports.PUBLIC_MEDIA_IMAGE_TYPES = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/avif",
+];
+exports.PUBLIC_MEDIA_VIDEO_TYPES = [
+    "video/mp4",
+    "video/webm",
+    "video/quicktime",
+];
+const MAX_PUBLIC_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_PUBLIC_VIDEO_BYTES = 200 * 1024 * 1024;
+exports.PublicMediaUploadUrlSchema = zod_1.z
+    .object({
+    scope: zod_1.z.enum(["course", "instructor"], {
+        required_error: "scope is required",
+        invalid_type_error: "Unsupported media scope",
+    }),
+    courseId: zod_1.z.number().int().positive().optional(),
+    contentType: zod_1.z.enum([...exports.PUBLIC_MEDIA_IMAGE_TYPES, ...exports.PUBLIC_MEDIA_VIDEO_TYPES], {
+        required_error: "contentType is required",
+        invalid_type_error: "Unsupported public media contentType",
+    }),
+    fileSizeBytes: zod_1.z.number().int().positive().optional(),
+})
+    .superRefine((data, ctx) => {
+    const isImage = exports.PUBLIC_MEDIA_IMAGE_TYPES.includes(data.contentType);
+    if (data.scope === "instructor") {
+        if (data.courseId !== undefined) {
+            ctx.addIssue({
+                code: zod_1.z.ZodIssueCode.custom,
+                path: ["courseId"],
+                message: "courseId is not allowed for instructor scope",
+            });
+        }
+        if (!isImage) {
+            ctx.addIssue({
+                code: zod_1.z.ZodIssueCode.custom,
+                path: ["contentType"],
+                message: "Instructor media must be an image",
+            });
+        }
+    }
+    if (data.fileSizeBytes !== undefined) {
+        const maxBytes = isImage
+            ? MAX_PUBLIC_IMAGE_BYTES
+            : MAX_PUBLIC_VIDEO_BYTES;
+        if (data.fileSizeBytes > maxBytes) {
+            ctx.addIssue({
+                code: zod_1.z.ZodIssueCode.custom,
+                path: ["fileSizeBytes"],
+                message: isImage
+                    ? "Image file exceeds 10 MB limit"
+                    : "Video file exceeds 200 MB limit",
+            });
+        }
+    }
 });
 exports.ContentBlocksReplaceSchema = zod_1.z.object({
     target: zod_1.z

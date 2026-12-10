@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   createPresignedGetUrl,
+  createPublicPresignedPutUrl,
   getPrivateObjectText,
+  getPublicObjectUrl,
   rewriteHlsManifest,
 } from "../utils/arvanStorage";
 
@@ -107,5 +109,63 @@ describe("arvanStorage", () => {
 
     const missing = await getPrivateObjectText("hls/1/101/abc/missing.m3u8");
     expect(missing).toBeNull();
+  });
+
+  it("generates a deterministic SigV4 pre-signed PUT URL for public media bucket", () => {
+    const fixedDate = new Date("2026-12-09T12:00:00.000Z");
+    const url = createPublicPresignedPutUrl(
+      "media/courses/12/cover.webp",
+      "image/webp",
+      900,
+      fixedDate,
+    );
+    const parsed = new URL(url);
+
+    expect(parsed.origin).toBe("https://s3.ir-central1.arvanstorage.ir");
+    expect(parsed.pathname).toBe(
+      "/worldkarate-content/media/courses/12/cover.webp",
+    );
+    expect(parsed.searchParams.get("X-Amz-Algorithm")).toBe(
+      "AWS4-HMAC-SHA256",
+    );
+    expect(parsed.searchParams.get("X-Amz-Credential")).toBe(
+      "test-access-key/20261209/ir-central1/s3/aws4_request",
+    );
+    expect(parsed.searchParams.get("X-Amz-Date")).toBe("20261209T120000Z");
+    expect(parsed.searchParams.get("X-Amz-Expires")).toBe("900");
+    expect(parsed.searchParams.get("X-Amz-SignedHeaders")).toBe(
+      "content-type;host",
+    );
+    expect(parsed.searchParams.get("X-Amz-Signature")).toMatch(
+      /^[0-9a-f]{64}$/,
+    );
+    expect(url).toBe(
+      createPublicPresignedPutUrl(
+        "media/courses/12/cover.webp",
+        "image/webp",
+        900,
+        fixedDate,
+      ),
+    );
+  });
+
+  it("builds a clean, non-presigned permanent URL for public media objects", () => {
+    const publicUrl = getPublicObjectUrl("media/courses/12/cover.webp");
+    expect(publicUrl).toBe(
+      "https://worldkarate-content.s3.ir-central1.arvanstorage.ir/media/courses/12/cover.webp",
+    );
+    expect(new URL(publicUrl).search).toBe("");
+  });
+
+  it("throws when PUBLIC_STORAGE_BUCKET is missing", () => {
+    const prevBucket = process.env.PUBLIC_STORAGE_BUCKET;
+    delete process.env.PUBLIC_STORAGE_BUCKET;
+    try {
+      expect(() =>
+        createPublicPresignedPutUrl("media/courses/12/cover.webp", "image/webp"),
+      ).toThrow("Arvan S3 public storage environment variables are not configured");
+    } finally {
+      process.env.PUBLIC_STORAGE_BUCKET = prevBucket;
+    }
   });
 });

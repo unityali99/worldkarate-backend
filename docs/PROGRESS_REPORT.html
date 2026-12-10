@@ -507,16 +507,17 @@
           </div>
         </div>
         <div class="hero-copy">
-          <h2>All Backend Video Milestones (M1–M5) Complete!</h2>
+          <h2>100% Backend Complete (M1–M5 + Catalog + Authoring)!</h2>
           <p>
-            Neon migrations (17/17), Arvan S3 buckets, M2 access/playback tickets, M3 manifest rewriting &amp;
-            AES-128 key delivery, M4 watch progress, and M5 pipeline + <code>wk publish</code> CLI are all built and passing offline tests.
+            Neon migrations (17/17), Arvan S3 buckets, M2–M5 protected video &amp; pipeline APIs,
+            <code>wk publish</code> CLI (with <code>--courseId</code>), catalog/checkout hardening, and full
+            course authoring CRUD are all built, committed, and passing 98/98 tests.
           </p>
           <div class="status-chips">
             <span class="chip ok">Build: tsc 0 errors</span>
-            <span class="chip ok">Tests: 80 / 80 passing</span>
-            <span class="chip ok">M1–M4 committed</span>
-            <span class="chip warn">M5 awaiting git commit</span>
+            <span class="chip ok">Tests: 98 / 98 passing</span>
+            <span class="chip ok">Backend: 100% Ready</span>
+            <span class="chip info">Next: M6 Frontend</span>
           </div>
         </div>
       </div>
@@ -527,8 +528,8 @@
           <div class="kpi-lbl">Migrations deployed on Neon</div>
         </div>
         <div class="kpi">
-          <div class="kpi-val" style="color: var(--cyan);">80 / 80</div>
-          <div class="kpi-lbl">Vitest tests across 16 files</div>
+          <div class="kpi-val" style="color: var(--cyan);">98 / 98</div>
+          <div class="kpi-lbl">Vitest tests across 18 files</div>
         </div>
         <div class="kpi">
           <div class="kpi-val" style="color: var(--purple);">2 / 2</div>
@@ -551,15 +552,15 @@
 
         <div class="card">
           <div class="section-title">
-            <span>Completed Foundation (M1–M5 Backend Complete)</span>
+            <span>Completed Backend (M1–M5 + Authoring + Hardening)</span>
             <span class="chip ok">Verified</span>
           </div>
           <ul class="bullet-list">
             <li><strong>M1 Schema &amp; Infra:</strong> Deployed 17 migrations to Neon, added <code>authTag</code> on <code>LessonKey</code>, verified Arvan S3 buckets, and wired Doppler <code>dev_personal</code> on <code>pnpm run dev</code>.</li>
-            <li><strong>M2 Access &amp; Tickets:</strong> Built <code>optionalAuthorization</code>, stateless HS256 <code>playbackTicket.ts</code>, <code>canPlay</code>, <code>GET /course/:id/outline</code>, and <code>GET /course/:id/lesson/:lessonId/playback</code>.</li>
-            <li><strong>M3 Manifest &amp; Key Delivery:</strong> Built AES-256-GCM key wrap/unwrap (<code>KEYS_MAIN_KEY</code>), AWS SigV4 pre-signed <code>.ts</code> segment URLs, <code>GET /manifest?t=</code>, and <code>GET /key?t=</code> with <code>no-store</code>.</li>
-            <li><strong>M4 Watch Progress:</strong> Built <code>PUT /course/:id/lesson/:lessonId/progress</code> with Zod validation, flooring/clamping, and completion at <code>durationSec - 5</code>.</li>
-            <li><strong>M5 Pipeline &amp; CLI:</strong> Built <code>pipelineAuth</code> (Bearer <code>timingSafeEqual</code> + <code>ADMIN</code>), atomic <code>/pipeline/*</code> endpoints with 30-min stale recovery, and <code>scripts/wk-publish.ts</code> (<code>pnpm run wk:publish</code>).</li>
+            <li><strong>M2–M4 Playback &amp; Progress:</strong> Built <code>optionalAuthorization</code>, 10-min HS256 playback tickets, <code>canPlay</code>, <code>/outline</code>, <code>/playback</code>, <code>/manifest?t=</code> (pre-signed <code>.ts</code>), <code>/key?t=</code> (<code>no-store</code>), and <code>PUT /progress</code>.</li>
+            <li><strong>M5 Pipeline &amp; CLI:</strong> Built <code>pipelineAuth</code> (Bearer <code>timingSafeEqual</code> + <code>ADMIN</code>), atomic <code>/pipeline/*</code> with optional <code>?courseId=</code> filter &amp; 30-min stale recovery, and <code>scripts/wk-publish.ts</code>.</li>
+            <li><strong>Catalog &amp; Checkout Hardening:</strong> Public catalog filters (<code>publishedAt</code>, <code>deletedAt</code>, <code>?style=</code>), owner draft preview, soft deletes, strict <code>requireAdmin</code>, and checkout blocking draft/deleted courses.</li>
+            <li><strong>Authoring CRUD:</strong> Full Sections, Lessons, raw <code>upload-url</code> + <code>upload-complete</code> handoff, direct public media <code>POST /media/upload-url</code> (<code>worldkarate-content</code>), single-target ContentBlocks, Styles CRUD, and InstructorProfile endpoints.</li>
           </ul>
         </div>
       </div>
@@ -600,7 +601,7 @@
         </div>
 
         <div class="card">
-          <div class="section-title"><span>Test Suite (80 / 80 Passing)</span><span class="chip ok">Vitest</span></div>
+          <div class="section-title"><span>Test Suite (98 / 98 Passing)</span><span class="chip ok">Vitest</span></div>
           <div id="tests-list"></div>
         </div>
       </div>
@@ -608,18 +609,14 @@
       <div class="card">
         <div class="section-title">
           <span>Recent Git Commits &amp; Pending Working Tree</span>
-          <span class="chip warn">M5 uncommitted</span>
+          <span class="chip ok">Review Ready</span>
         </div>
         <div id="commits-list"></div>
         <div class="infra-item" style="margin-top:12px;margin-bottom:0;">
-          <div class="infra-head"><span>Uncommitted Changes Ready for Review</span><span class="tag t-uncommitted">Uncommitted</span></div>
+          <div class="infra-head"><span>Current Working Tree</span><span class="tag t-uncommitted">Uncommitted Changes</span></div>
           <div class="infra-detail">
-            M5 code &amp; tests (<code>middleware/pipelineAuth.ts</code>, <code>schemas/Pipeline.ts</code>, <code>utils/arvanStorage.ts</code>,
-            <code>src/repositories/pipeline.repository.ts</code>, <code>src/services/pipeline.service.ts</code>,
-            <code>src/controllers/pipeline.controller.ts</code>, <code>src/routes/pipeline.routes.ts</code>, <code>app.ts</code>,
-            <code>scripts/wk-publish.ts</code>, <code>package.json</code>, <code>tests/setupEnv.ts</code>,
-            <code>tests/pipelineAuth.test.ts</code>, <code>tests/pipelineService.test.ts</code>, <code>tests/wkPublish.test.ts</code>, compiled <code>dist/</code>)
-            + docs (<code>docs/API_BIG_PICTURE.html</code>, <code>docs/PROGRESS_REPORT.html</code>, <code>docs/M5_PIPELINE_GUIDE.html</code>).
+            Direct pre-signed PUT uploads for the public bucket (<code>POST /media/upload-url</code>, unit/route tests, and refreshed HTML docs)
+            are uncommitted in the working tree for review.
           </div>
         </div>
       </div>
@@ -629,21 +626,20 @@
     <section class="tab-panel" id="tab-roadmap">
       <div class="grid-2">
         <div class="roadmap-box">
-          <div class="section-title"><span>Immediate Next: Commit M5 &amp; Choose Next Track</span><span class="chip info">Up Next</span></div>
+          <div class="section-title"><span>Immediate Next: M6 Frontend Integration</span><span class="chip info">Up Next</span></div>
           <ul class="bullet-list">
-            <li><strong>1. Commit M5</strong> once you've reviewed the pipeline files &amp; docs.</li>
-            <li><strong>2. Phone-Only OTP Auth Overhaul (Recommended Next):</strong> Migrate <code>User</code> identity from email+password to normalized Iranian mobile numbers + SMS OTP provider, update <code>authorization</code> to look up by <code>user.id</code>, and update ZarinPal checkout to use mobile. <em>(M2–M5 already support <code>id</code> JWT claims!)</em></li>
-            <li><strong>3. Course Authoring &amp; Catalog Overhaul:</strong> Full Section/Lesson/ContentBlock/Style/InstructorProfile CRUD, pre-signed raw <code>masters/</code> upload URLs, draft publish toggles, and soft deletes.</li>
-            <li><strong>4. M6 Frontend Integration:</strong> Integrate <code>hls.js</code> player consuming <code>/outline</code>, <code>/playback</code>, and <code>PUT /progress</code> with silent re-mint on 403.</li>
+            <li><strong>1. M6 Frontend Player (<code>hls.js</code>):</strong> Consume <code>GET /course/:id/outline</code>, <code>GET /course/:id/lesson/:lessonId/playback</code>, and <code>PUT /progress</code> (with silent re-mint on <code>403</code> &amp; auto-resume from <code>positionSec</code>).</li>
+            <li><strong>2. Frontend Authoring Panel:</strong> Wire course/section/lesson/block editors and raw video upload (<code>upload-url</code> → Arvan PUT → <code>upload-complete</code>).</li>
+            <li><strong>3. Deferred Track — Phone-Only OTP Auth Overhaul:</strong> When ready later, migrate <code>User</code> identity to Iranian mobile + SMS OTP + <code>user.id</code> JWT lookup.</li>
           </ul>
         </div>
 
         <div class="card">
-          <div class="section-title"><span>Reminders Before Production Launch</span><span class="chip warn">Checklist</span></div>
+          <div class="section-title"><span>Storage &amp; Production Reminders</span><span class="chip warn">Checklist</span></div>
           <ul class="bullet-list">
-            <li><strong>Arvan Public Bucket Policy:</strong> Keep anonymous <code>ListBucket</code> blocked (403) while allowing anonymous <code>GetObject</code> on <code>media/*</code> when public covers/trailers go live.</li>
-            <li><strong>FFmpeg on Worker Machine:</strong> Ensure <code>ffmpeg</code> and <code>ffprobe</code> are on <code>PATH</code> wherever <code>pnpm run wk:publish</code> executes.</li>
-            <li><strong>Push Commits:</strong> Local commits on <code>master</code> haven't been pushed to <code>origin/master</code> yet.</li>
+            <li><strong>Public Media Policy (<code>worldkarate-content</code>):</strong> Keep marketing covers/trailers permanent &amp; fully public (<code>GetObject</code> allowed, never pre-signed) for SEO &amp; social previews, while keeping <code>ListBucket</code> disabled; browser uploads use short-lived pre-signed <code>PUT</code> URLs from <code>POST /media/upload-url</code>.</li>
+            <li><strong>Private Bucket (<code>worldkarate</code>):</strong> Holds raw <code>masters/</code> and AES-128 encrypted <code>hls/</code> chunks; served exclusively via short-lived pre-signed URLs.</li>
+            <li><strong>Production Env Sync:</strong> Ensure Render has <code>PLAYBACK_TOKEN_SECRET</code>, <code>KEYS_MAIN_KEY</code>, and <code>PIPELINE_WORKER_TOKEN</code> synced from Doppler <code>prd</code>, and pushes are run when ready.</li>
           </ul>
         </div>
       </div>
@@ -704,12 +700,12 @@
         id: "M5",
         title: "Pipeline & CLI",
         status: "done",
-        badge: "DONE (UNCOMMITTED)",
+        badge: "DONE",
         summary: "Worker endpoints and local FFmpeg packaging CLI (wk publish) to encrypt and upload HLS chunks.",
         items: [
-          "GET /pipeline/pending, POST /pipeline/claim/:lessonId, /complete/:lessonId, /fail/:lessonId.",
+          "GET /pipeline/pending (with ?courseId= filter), POST /pipeline/claim/:lessonId, /complete/:lessonId, /fail/:lessonId.",
           "Auth via ADMIN cookie or PIPELINE_WORKER_TOKEN (crypto.timingSafeEqual), plus 30-min stale-claim recovery.",
-          "scripts/wk-publish.ts FFmpeg AES-128 packager uploading to Arvan hls/ + 17 offline tests."
+          "scripts/wk-publish.ts FFmpeg AES-128 packager uploading to Arvan hls/ + 18 offline tests."
         ]
       },
       {
@@ -720,26 +716,29 @@
         summary: "hls.js player with silent ticket re-mint on 403 and automatic resume from saved positionSec.",
         items: [
           "Consume /outline, /playback, and PUT /progress from frontend.",
-          "Retry & silently refresh /playback ticket when a 10-min ticket expires mid-watch."
+          "Retry & silently refresh /playback ticket when a 10-min ticket expires mid-watch.",
+          "All backend Authoring & Catalog CRUD endpoints are also ready for the instructor panel."
         ]
       }
     ];
 
     const FILES = [
-      { path: "middleware/pipelineAuth.ts", layer: "Middleware", state: "uncommitted", desc: "Authorizes Bearer PIPELINE_WORKER_TOKEN (timingSafeEqual) or ADMIN cookie." },
-      { path: "schemas/Pipeline.ts", layer: "Schemas", state: "uncommitted", desc: "Zod validation for /pipeline/complete and /pipeline/fail payloads." },
-      { path: "src/repositories/pipeline.repository.ts", layer: "Repositories", state: "uncommitted", desc: "Atomic claim (updateMany), transactional complete + LessonKey upsert, and fail queries." },
-      { path: "src/services/pipeline.service.ts", layer: "Services", state: "uncommitted", desc: "Pending queue, 30-min stale recovery, 16B key validation & AES-256-GCM wrapping." },
-      { path: "src/controllers/pipeline.controller.ts", layer: "Controllers", state: "uncommitted", desc: "Positive-integer :lessonId validation and HTTP handlers for /pipeline/*." },
-      { path: "src/routes/pipeline.routes.ts", layer: "Routes", state: "uncommitted", desc: "Mounts /pipeline/pending, /claim/:lessonId, /complete/:lessonId, /fail/:lessonId." },
-      { path: "scripts/wk-publish.ts", layer: "CLI", state: "uncommitted", desc: "FFmpeg AES-128 HLS packager & uploader (queue mode + --file local mode)." },
-      { path: "utils/arvanStorage.ts", layer: "Utils", state: "uncommitted", desc: "AWS SigV4 pre-signed GETs, manifest rewriter, plus binary GET & PUT for M5." },
-      { path: "tests/pipelineAuth.test.ts", layer: "Tests", state: "uncommitted", desc: "5 tests covering Bearer worker token, ADMIN, and INSTRUCTOR/USER denial." },
-      { path: "tests/pipelineService.test.ts", layer: "Tests", state: "uncommitted", desc: "5 integration tests covering pending, claim races (409), complete wrapping, and fail." },
-      { path: "tests/wkPublish.test.ts", layer: "Tests", state: "uncommitted", desc: "7 tests covering wk-publish CLI/FFmpeg helpers and S3 binary GET/PUT." },
-      { path: "docs/M5_PIPELINE_GUIDE.html", layer: "Docs", state: "uncommitted", desc: "Interactive visual explainer for M5 pipeline, state machine, and wk-publish." },
-      { path: "docs/API_BIG_PICTURE.html", layer: "Docs", state: "uncommitted", desc: "Interactive API blueprint of all 33 endpoints (updated for M1–M5 built)." },
-      { path: "docs/PROGRESS_REPORT.html", layer: "Docs", state: "uncommitted", desc: "This live engineering progress dashboard (updated to 5/6 milestones)." },
+      { path: "middleware/requireAdmin.ts", layer: "Middleware", state: "committed", desc: "Strict ADMIN-only guard (blocks INSTRUCTOR & USER)." },
+      { path: "schemas/Authoring.ts", layer: "Schemas", state: "uncommitted", desc: "Zod schemas for Sections, Lessons, raw/public Upload URLs, ContentBlocks, Styles, and InstructorProfile." },
+      { path: "src/repositories/authoring.repository.ts", layer: "Repositories", state: "committed", desc: "Authoring CRUD, atomic ContentBlock replacement, Styles, and InstructorProfile queries." },
+      { path: "src/services/authoring.service.ts", layer: "Services", state: "uncommitted", desc: "Ownership enforcement, pre-signed raw & public media PUT URLs + upload-complete M5 handoff." },
+      { path: "src/controllers/authoring.controller.ts", layer: "Controllers", state: "uncommitted", desc: "HTTP controllers for all 16 authoring/media/style/profile endpoints." },
+      { path: "src/routes/authoring.routes.ts", layer: "Routes", state: "uncommitted", desc: "Mounts Sections, Lessons, raw/public Upload URLs, Blocks, Styles, and Profile routes." },
+      { path: "src/services/course.service.ts", layer: "Services", state: "committed", desc: "Published/style catalog filtering, draft preview, soft deletes, and publish guard." },
+      { path: "src/services/payment.service.ts", layer: "Services", state: "committed", desc: "ZarinPal checkout & verify with draft/deleted/missing course guards." },
+      { path: "middleware/pipelineAuth.ts", layer: "Middleware", state: "committed", desc: "Authorizes Bearer PIPELINE_WORKER_TOKEN (timingSafeEqual) or ADMIN cookie." },
+      { path: "schemas/Pipeline.ts", layer: "Schemas", state: "committed", desc: "Zod validation for /pipeline/complete and /pipeline/fail payloads." },
+      { path: "src/repositories/pipeline.repository.ts", layer: "Repositories", state: "committed", desc: "Atomic claim (updateMany), transactional complete + LessonKey upsert, ?courseId= filter." },
+      { path: "src/services/pipeline.service.ts", layer: "Services", state: "committed", desc: "Pending queue, 30-min stale recovery, 16B key validation & AES-256-GCM wrapping." },
+      { path: "src/controllers/pipeline.controller.ts", layer: "Controllers", state: "committed", desc: "Positive-integer :lessonId & ?courseId= validation and HTTP handlers for /pipeline/*." },
+      { path: "src/routes/pipeline.routes.ts", layer: "Routes", state: "committed", desc: "Mounts /pipeline/pending, /claim/:lessonId, /complete/:lessonId, /fail/:lessonId." },
+      { path: "scripts/wk-publish.ts", layer: "CLI", state: "committed", desc: "FFmpeg AES-128 HLS packager & uploader (--courseId, --limit, --file modes)." },
+      { path: "utils/arvanStorage.ts", layer: "Utils", state: "uncommitted", desc: "AWS SigV4 pre-signed GET & PUT URLs (private + public media buckets), manifest rewriter, plus binary GET & PUT." },
       { path: "schemas/LessonProgress.ts", layer: "Schemas", state: "committed", desc: "Zod schema for PUT /progress positionSec validation." },
       { path: "utils/lessonKeyCrypto.ts", layer: "Utils", state: "committed", desc: "Stateless AES-256-GCM wrapLessonKey & unwrapLessonKey with KEYS_MAIN_KEY." },
       { path: "utils/playbackTicket.ts", layer: "Utils", state: "committed", desc: "Stateless HS256 playback ticket sign/verify helper (zero DB/business logic)." },
@@ -747,24 +746,27 @@
       { path: "src/repositories/playback.repository.ts", layer: "Repositories", state: "committed", desc: "Outline, playback, key lookup, and upsertLessonProgress queries." },
       { path: "src/services/playback.service.ts", layer: "Services", state: "committed", desc: "canPlay, outline, playback tickets, manifest/key delivery, and progress evaluation." },
       { path: "src/controllers/playback.controller.ts", layer: "Controllers", state: "committed", desc: "HTTP controllers for outline, playback, manifest, key, and progress." },
-      { path: "src/routes/course.routes.ts", layer: "Routes", state: "committed", desc: "Mounts all M2–M4 course playback & progress routes." },
-      { path: "prisma/schema.prisma", layer: "Database", state: "committed", desc: "Full data model including Section, Lesson, LessonKey (authTag), LessonProgress." },
-      { path: "prisma/db.ts", layer: "Database", state: "committed", desc: "PrismaPg adapter with conditional SSL for cloud & local Postgres." }
+      { path: "src/routes/course.routes.ts", layer: "Routes", state: "committed", desc: "Mounts catalog, instructor, playback, and progress routes." },
+      { path: "docs/M5_PIPELINE_GUIDE.html", layer: "Docs", state: "committed", desc: "Interactive visual explainer for M5 pipeline, state machine, and wk-publish." },
+      { path: "docs/API_BIG_PICTURE.html", layer: "Docs", state: "uncommitted", desc: "Interactive API blueprint of all 44 built backend endpoints." },
+      { path: "docs/PROGRESS_REPORT.html", layer: "Docs", state: "uncommitted", desc: "This live engineering progress dashboard (updated to 98/98 tests)." }
     ];
 
     const TESTS = [
       { file: "tests/playbackService.test.ts", count: 11, tag: "M2" },
       { file: "tests/lessonProgress.test.ts", count: 9, tag: "M4" },
       { file: "tests/wkPublish.test.ts", count: 7, tag: "M5" },
+      { file: "tests/courseCatalog.test.ts", count: 7, tag: "Catalog" },
+      { file: "tests/arvanStorage.test.ts", count: 7, tag: "M3" },
       { file: "tests/playbackTicket.test.ts", count: 6, tag: "M2" },
       { file: "tests/lessonKeyCrypto.test.ts", count: 6, tag: "M3" },
+      { file: "tests/pipelineService.test.ts", count: 6, tag: "M5" },
+      { file: "tests/authoring.test.ts", count: 6, tag: "Authoring" },
       { file: "tests/optionalAuthorization.test.ts", count: 5, tag: "M2" },
       { file: "tests/playbackDelivery.test.ts", count: 5, tag: "M3" },
       { file: "tests/pipelineAuth.test.ts", count: 5, tag: "M5" },
-      { file: "tests/pipelineService.test.ts", count: 5, tag: "M5" },
-      { file: "tests/arvanStorage.test.ts", count: 4, tag: "M3" },
+      { file: "tests/paymentService.test.ts", count: 5, tag: "Core" },
       { file: "tests/authMiddleware.test.ts", count: 4, tag: "Core" },
-      { file: "tests/paymentService.test.ts", count: 4, tag: "Core" },
       { file: "tests/transactionRepository.test.ts", count: 3, tag: "Core" },
       { file: "tests/adminSeedData.test.ts", count: 3, tag: "Core" },
       { file: "tests/authService.test.ts", count: 2, tag: "Core" },
@@ -772,15 +774,15 @@
     ];
 
     const COMMITS = [
+      { hash: "f95bad6", msg: "feat(pipeline): add optional courseId filtering to /pipeline/pending and wk publish CLI", scope: "M5" },
+      { hash: "3d15400", msg: "feat(authoring,course): add course authoring CRUD, catalog hardening, styles, instructor profiles, and checkout guards", scope: "Authoring" },
+      { hash: "bd56af5", msg: "feat(pipeline): implement M5 video packaging pipeline, wk publish CLI, tests, and interactive docs", scope: "M5" },
       { hash: "029d3ca", msg: "feat(playback): implement M4 watch progress tracking and lesson completion", scope: "M4" },
       { hash: "81f4ca8", msg: "feat(playback): implement M3 manifest rewriting, Arvan S3 pre-signing, and AES-128 key delivery", scope: "M3" },
-      { hash: "6b241fa", msg: "feat(playback): implement M2 playback tickets, outline/playback endpoints, tests, and interactive API docs", scope: "M2" },
-      { hash: "b44f164", msg: "chore(dev): run dev script via Doppler dev_personal and ignore .env.local", scope: "DX" },
-      { hash: "ec24f51", msg: "fix(db): make PrismaPg SSL conditional for local and cloud Postgres", scope: "DB" },
-      { hash: "81a13b9", msg: "fix(prisma): harden course migrations, add LessonKey authTag, and clarify HLS segment delivery", scope: "M1" }
+      { hash: "6b241fa", msg: "feat(playback): implement M2 playback tickets, outline/playback endpoints, tests, and interactive API docs", scope: "M2" }
     ];
 
-    let selectedMilestone = "M5";
+    let selectedMilestone = "M6";
     let activeLayer = "ALL";
     let fileQuery = "";
 
