@@ -11,7 +11,8 @@
     "seed:admin": "npx ts-node prisma/seed.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:offline": "vitest run"
+    "test:offline": "vitest run",
+    "wk:publish": "doppler run --project worldkarate-backend --config dev_personal -- npx ts-node scripts/wk-publish.ts"
   },
   "prisma": {
     "seed": "npx ts-node prisma/seed.ts"

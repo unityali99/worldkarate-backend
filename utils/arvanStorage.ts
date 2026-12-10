@@ -56,7 +56,7 @@ function encodeObjectKey(objectKey: string): string {
   return trimmed.split("/").map(encodeRfc3986).join("/");
 }
 
-function sha256Hex(data: string): string {
+function sha256Hex(data: string | Buffer | Uint8Array): string {
   return crypto.createHash("sha256").update(data).digest("hex");
 }
 
@@ -138,13 +138,15 @@ export function createPresignedGetUrl(
   return `${baseUrl.origin}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
 }
 
-/**
- * Fetches a UTF-8 text object (such as master.m3u8) from the private Arvan S3
- * bucket using SigV4 Authorization headers. Returns null when not found (404).
- */
-export async function getPrivateObjectText(
+async function signedPrivateRequest(
+  method: "GET" | "PUT",
   objectKey: string,
-): Promise<string | null> {
+  options?: {
+    body?: Buffer | Uint8Array;
+    contentType?: string;
+    timeoutMs?: number;
+  },
+): Promise<Response> {
   const cfg = getStorageConfig();
   const encodedKey = encodeObjectKey(objectKey);
   const baseUrl = new URL(cfg.endpoint);
@@ -152,7 +154,8 @@ export async function getPrivateObjectText(
   const canonicalUri = `${basePath}/${encodeRfc3986(cfg.bucket)}/${encodedKey}`;
 
   const { amzDate, dateStamp } = formatAmzDate(new Date());
-  const payloadHash = sha256Hex("");
+  const payload = options?.body ?? "";
+  const payloadHash = sha256Hex(payload);
   const credentialScope = `${dateStamp}/${cfg.region}/s3/aws4_request`;
 
   const canonicalHeaders =
@@ -162,7 +165,7 @@ export async function getPrivateObjectText(
   const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
 
   const canonicalRequest = [
-    "GET",
+    method,
     canonicalUri,
     "",
     canonicalHeaders,
@@ -183,16 +186,31 @@ export async function getPrivateObjectText(
     `AWS4-HMAC-SHA256 Credential=${cfg.accessKeyId}/${credentialScope}, ` +
     `SignedHeaders=${signedHeaders}, Signature=${signature}`;
 
-  const res = await fetch(`${baseUrl.origin}${canonicalUri}`, {
-    method: "GET",
-    headers: {
-      "x-amz-date": amzDate,
-      "x-amz-content-sha256": payloadHash,
-      Authorization: authorization,
-    },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  });
+  const headers: Record<string, string> = {
+    "x-amz-date": amzDate,
+    "x-amz-content-sha256": payloadHash,
+    Authorization: authorization,
+  };
+  if (options?.contentType) {
+    headers["Content-Type"] = options.contentType;
+  }
 
+  return fetch(`${baseUrl.origin}${canonicalUri}`, {
+    method,
+    headers,
+    ...(options?.body !== undefined ? { body: Buffer.from(options.body) } : {}),
+    signal: AbortSignal.timeout(options?.timeoutMs ?? FETCH_TIMEOUT_MS),
+  });
+}
+
+/**
+ * Fetches a UTF-8 text object (such as master.m3u8) from the private Arvan S3
+ * bucket using SigV4 Authorization headers. Returns null when not found (404).
+ */
+export async function getPrivateObjectText(
+  objectKey: string,
+): Promise<string | null> {
+  const res = await signedPrivateRequest("GET", objectKey);
   if (res.status === 404) {
     return null;
   }
@@ -201,6 +219,45 @@ export async function getPrivateObjectText(
   }
 
   return res.text();
+}
+
+/**
+ * Downloads a binary object (such as a raw master video) from the private
+ * Arvan S3 bucket. Returns null when not found (404).
+ */
+export async function getPrivateObjectBuffer(
+  objectKey: string,
+  timeoutMs = 120_000,
+): Promise<Buffer | null> {
+  const res = await signedPrivateRequest("GET", objectKey, { timeoutMs });
+  if (res.status === 404) {
+    return null;
+  }
+  if (!res.ok) {
+    throw new Error(`Arvan S3 GET ${objectKey} failed with HTTP ${res.status}`);
+  }
+
+  return Buffer.from(await res.arrayBuffer());
+}
+
+/**
+ * Uploads a binary or text object (such as encrypted HLS segments or manifests)
+ * to the private Arvan S3 bucket using SigV4 Authorization headers.
+ */
+export async function putPrivateObject(
+  objectKey: string,
+  body: Buffer | Uint8Array,
+  contentType: string,
+  timeoutMs = 120_000,
+): Promise<void> {
+  const res = await signedPrivateRequest("PUT", objectKey, {
+    body,
+    contentType,
+    timeoutMs,
+  });
+  if (!res.ok) {
+    throw new Error(`Arvan S3 PUT ${objectKey} failed with HTTP ${res.status}`);
+  }
 }
 
 export interface RewriteManifestOptions {

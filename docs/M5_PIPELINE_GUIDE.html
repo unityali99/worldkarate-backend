@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WorldKarate M5 — Video Pipeline &amp; wk publish Guide</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --bg-glow: radial-gradient(circle at 14% 0%, rgba(245, 158, 11, 0.14), transparent 40%),
+                 radial-gradient(circle at 86% 6%, rgba(56, 189, 248, 0.13), transparent 40%);
+      --panel: #0f1624;
+      --panel-2: #151f32;
+      --panel-3: #1b2840;
+      --border: #24324d;
+      --border-hi: #374e78;
+      --text: #ecf2fc;
+      --muted: #96a7c4;
+      --dim: #667896;
+      --cyan: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+      --mono: "JetBrains Mono", "Fira Code", Consolas, ui-monospace, SFMono-Regular, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      background-image: var(--bg-glow);
+      background-attachment: fixed;
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 26px 20px 72px;
+    }
+
+    header {
+      background: linear-gradient(135deg, #11192c 0%, #0d1422 65%, #191826 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 26px;
+      margin-bottom: 20px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--amber);
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(22px, 3vw, 32px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      max-width: 820px;
+      font-size: 14.5px;
+    }
+
+    .takeaways {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    .takeaway {
+      background: rgba(11, 16, 26, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 14px;
+    }
+
+    .takeaway strong {
+      display: block;
+      font-size: 13.5px;
+      margin-bottom: 4px;
+      color: var(--cyan);
+    }
+
+    .takeaway span {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 16.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    code {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: #bae6fd;
+    }
+
+    /* Interactive Flow */
+    .flow-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: stretch;
+      margin-bottom: 14px;
+    }
+
+    .flow-node {
+      flex: 1 1 155px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 12px;
+      cursor: pointer;
+      color: inherit;
+      font-family: inherit;
+      text-align: left;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .flow-node:hover { border-color: var(--border-hi); transform: translateY(-1px); }
+    .flow-node.active { border-color: var(--cyan); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35); background: var(--panel-3); }
+
+    .flow-num {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--amber);
+      margin-bottom: 4px;
+    }
+
+    .flow-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+
+    .flow-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .detail-box {
+      background: #0a101b;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 14px 16px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .detail-box strong { color: var(--text); }
+
+    /* State Machine */
+    .states-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .state-pill {
+      flex: 1 1 140px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      color: inherit;
+      font-family: var(--mono);
+      text-align: left;
+    }
+
+    .state-pill.active { border-color: var(--cyan); background: var(--panel-3); }
+    .s-NONE { border-left: 4px solid var(--dim); }
+    .s-UPLOADED { border-left: 4px solid var(--cyan); }
+    .s-PROCESSING { border-left: 4px solid var(--amber); }
+    .s-READY { border-left: 4px solid var(--green); }
+    .s-FAILED { border-left: 4px solid var(--red); }
+
+    .state-name { font-size: 12.5px; font-weight: 700; display: block; }
+    .state-hint { font-family: var(--sans); font-size: 11.5px; color: var(--muted); }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .tab-btn {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--cyan);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .file-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+
+    .file-card h3 {
+      margin: 0 0 6px;
+      font-family: var(--mono);
+      font-size: 13.5px;
+      color: var(--cyan);
+    }
+
+    .file-card p {
+      margin: 0 0 10px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .bullet-list {
+      margin: 0;
+      padding-left: 18px;
+      display: grid;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .bullet-list strong { color: var(--text); }
+
+    /* Endpoint cards */
+    details.ep {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+
+    summary.ep-sum {
+      list-style: none;
+      cursor: pointer;
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: 64px 250px 1fr auto;
+      gap: 12px;
+      align-items: center;
+    }
+    summary.ep-sum::-webkit-details-marker { display: none; }
+
+    .method {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-align: center;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    .m-GET { background: rgba(34, 197, 94, 0.14); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); }
+    .m-POST { background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
+
+    .ep-path { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+    .ep-job { font-size: 13px; color: var(--muted); }
+    .chip-ok { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(34, 197, 94, 0.13); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3); }
+
+    .ep-body {
+      border-top: 1px solid var(--border);
+      background: #0a101b;
+      padding: 14px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .io-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+    }
+
+    .code-box {
+      background: #070b12;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .code-head {
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      padding: 5px 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    pre {
+      margin: 0;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #dbeafe;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .test-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+
+    @media (max-width: 780px) {
+      summary.ep-sum { grid-template-columns: 64px 1fr; }
+      .ep-job { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="eyebrow">Milestone 5 (M5) • Plain-English Deep Dive</div>
+      <h1>Video Packaging Pipeline &amp; <code>wk publish</code> CLI</h1>
+      <p class="subtitle">
+        Render's free hosting tier doesn't have the CPU or RAM to run FFmpeg. M5 splits the work cleanly:
+        your laptop/worker runs FFmpeg to slice &amp; AES-128 encrypt videos, uploads encrypted chunks straight to Arvan S3,
+        and reports back to 4 locked-down <code>/pipeline/*</code> endpoints on your Express backend.
+      </p>
+      <div class="takeaways">
+        <div class="takeaway">
+          <strong>1. Worker-Only Auth</strong>
+          <span>Uses <code>PIPELINE_WORKER_TOKEN</code> (compared in constant time) or an <code>ADMIN</code> cookie. Instructors &amp; students are strictly blocked.</span>
+        </div>
+        <div class="takeaway">
+          <strong>2. Zero Double-Work</strong>
+          <span><code>POST /claim/:lessonId</code> uses an atomic DB update so two workers can never encode the same lesson (<code>409</code> on race).</span>
+        </div>
+        <div class="takeaway">
+          <strong>3. Crash Recovery</strong>
+          <span>If a worker crashes mid-encode, lessons stuck in <code>PROCESSING</code> for &gt; 30 min automatically re-appear in <code>/pending</code>.</span>
+        </div>
+        <div class="takeaway">
+          <strong>4. Keys Never Stay Plaintext</strong>
+          <span>FFmpeg creates a random 16-byte key per lesson; <code>/complete</code> wraps it with <code>KEYS_MAIN_KEY</code> into <code>LessonKey</code> and wipes temp files.</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- END-TO-END FLOW -->
+    <div class="card">
+      <h2><span>1. How One Video Goes From Raw MP4 to Streamable Lesson</span><span style="font-size:12px;color:var(--muted);font-weight:400;">Click any step</span></h2>
+      <div class="flow-row" id="flow-row"></div>
+      <div class="detail-box" id="flow-detail"></div>
+    </div>
+
+    <!-- STATE MACHINE -->
+    <div class="card">
+      <h2><span>2. Lesson State Machine (<code>LessonProcessState</code>)</span><span style="font-size:12px;color:var(--muted);font-weight:400;">Click any state</span></h2>
+      <div class="states-row" id="states-row"></div>
+      <div class="detail-box" id="state-detail"></div>
+    </div>
+
+    <!-- PLAIN-ENGLISH FILE BREAKDOWN -->
+    <div class="card">
+      <h2><span>3. What Each New M5 File Does (Plain English)</span></h2>
+      <div class="tabs" id="file-tabs"></div>
+      <div id="file-panel"></div>
+    </div>
+
+    <!-- ENDPOINTS -->
+    <div class="card">
+      <h2><span>4. The 4 Pipeline Endpoints (<code>src/routes/pipeline.routes.ts</code>)</span><span class="chip-ok">All Tested</span></h2>
+      <div id="endpoints-box"></div>
+    </div>
+
+    <!-- CLI CHEATSHEET & TESTS -->
+    <div class="grid-2">
+      <div class="card" style="margin-bottom:0;">
+        <h2><span>5. Running <code>wk publish</code> (CLI Cheat Sheet)</span></h2>
+        <div class="code-box" style="margin-bottom:12px;">
+          <div class="code-head">Queue Mode (polls /pipeline/pending &amp; downloads masters/ from Arvan)</div>
+          <pre>pnpm run wk:publish
+# Or process at most 2 lessons:
+pnpm run wk:publish -- --limit 2
+# Point at production API:
+pnpm run wk:publish -- --api https://api.worldkarate.ir</pre>
+        </div>
+        <div class="code-box">
+          <div class="code-head">Local File Mode (skip downloading raw MP4 from S3)</div>
+          <pre>pnpm run wk:publish -- --file ./kata-1.mp4 --course 1 --lesson 102</pre>
+        </div>
+        <p style="margin:10px 0 0;font-size:12.5px;color:var(--muted);">
+          Requires <code>ffmpeg</code> and <code>ffprobe</code> on your machine's <code>PATH</code>. Secrets are injected automatically via Doppler <code>dev_personal</code>.
+        </p>
+      </div>
+
+      <div class="card" style="margin-bottom:0;">
+        <h2><span>6. M5 Test Coverage (17 New Tests Passing)</span><span class="chip-ok">80 / 80 Total</span></h2>
+        <div class="test-row">
+          <div><code>tests/pipelineAuth.test.ts</code><div style="font-size:12px;color:var(--muted);">Bearer worker token, wrong token 403, ADMIN ok, INSTRUCTOR &amp; USER 403</div></div>
+          <span class="chip-ok">5 passed</span>
+        </div>
+        <div class="test-row">
+          <div><code>tests/pipelineService.test.ts</code><div style="font-size:12px;color:var(--muted);">/pending, /claim 200/404/409, /complete wraps &amp; unwraps key, /fail</div></div>
+          <span class="chip-ok">5 passed</span>
+        </div>
+        <div class="test-row" style="margin-bottom:0;">
+          <div><code>tests/wkPublish.test.ts</code><div style="font-size:12px;color:var(--muted);">assetPrefix, keyinfo __KEY_URI__, ffmpeg args, ffprobe parse, S3 binary GET/PUT</div></div>
+          <span class="chip-ok">7 passed</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const FLOW_STEPS = [
+      {
+        num: "STEP 1",
+        title: "Fetch Queue",
+        sub: "GET /pipeline/pending",
+        detail: "<strong>What happens:</strong> The CLI asks the API for lessons in <code>UPLOADED</code> state (or stuck in <code>PROCESSING</code> for more than 30 minutes). Only lessons with a non-null <code>masterKey</code> and non-deleted course/section are returned."
+      },
+      {
+        num: "STEP 2",
+        title: "Atomic Claim",
+        sub: "POST /pipeline/claim/:id",
+        detail: "<strong>What happens:</strong> Postgres runs a single conditional <code>updateMany</code> setting <code>processState = PROCESSING</code> and <code>processingSince = NOW()</code>. If two workers try at the exact same millisecond, one wins (<code>200</code>) and the loser gets <code>409 Conflict</code>."
+      },
+      {
+        num: "STEP 3",
+        title: "Download Raw MP4",
+        sub: "getPrivateObjectBuffer",
+        detail: "<strong>What happens:</strong> Using AWS SigV4 headers, <code>wk-publish.ts</code> downloads <code>masters/{courseId}/{lessonId}.mp4</code> from your private Arvan bucket into a temporary OS folder (or uses your local <code>--file</code> directly)."
+      },
+      {
+        num: "STEP 4",
+        title: "Probe & Encrypt HLS",
+        sub: "ffprobe + ffmpeg",
+        detail: "<strong>What happens:</strong> <code>ffprobe</code> measures video length (<code>durationSec</code>). Node generates a random 16-byte AES-128 key, writes <code>keyinfo.txt</code> with <code>__KEY_URI__</code>, and FFmpeg encodes H.264/AAC into 4-second encrypted <code>seg_000.ts</code> chunks + <code>master.m3u8</code>."
+      },
+      {
+        num: "STEP 5",
+        title: "Upload Ciphertext",
+        sub: "putPrivateObject",
+        detail: "<strong>What happens:</strong> The CLI uploads <code>master.m3u8</code> and every encrypted <code>seg_*.ts</code> file to <code>hls/{courseId}/{lessonId}/{rand8}/</code> in the private Arvan bucket. The raw 16-byte key is <strong>never</strong> uploaded to S3."
+      },
+      {
+        num: "STEP 6",
+        title: "Wrap Key & Publish",
+        sub: "POST /complete (or /fail)",
+        detail: "<strong>What happens:</strong> CLI sends <code>durationSec</code>, <code>assetPrefix</code>, and <code>rawKeyBase64</code> to <code>/complete</code>. Backend wraps the key with <code>KEYS_MAIN_KEY</code> (AES-256-GCM), saves <code>LessonKey</code>, and flips the lesson to <code>READY</code> inside one DB transaction. Temp files are deleted in <code>finally</code>."
+      }
+    ];
+
+    const STATES = [
+      {
+        name: "NONE",
+        hint: "Lesson created, no video yet",
+        detail: "<strong>NONE:</strong> Instructor created the lesson row in the outline, but hasn't uploaded a raw video yet. Invisible to students in <code>/outline</code> and ignored by <code>/pipeline/pending</code>."
+      },
+      {
+        name: "UPLOADED",
+        hint: "Raw MP4 in masters/, queued",
+        detail: "<strong>UPLOADED:</strong> Raw video sits in private Arvan S3 at <code>masterKey</code> (e.g. <code>masters/1/102.mp4</code>). Shows up in <code>GET /pipeline/pending</code> and can be claimed by <code>wk publish</code>."
+      },
+      {
+        name: "PROCESSING",
+        hint: "Worker encoding (30m lease)",
+        detail: "<strong>PROCESSING:</strong> Claimed by a worker with <code>processingSince</code> timestamp. Other workers get <code>409 Conflict</code> for 30 minutes. If the worker crashes and 30 minutes pass without <code>/complete</code> or <code>/fail</code>, another worker can reclaim it."
+      },
+      {
+        name: "READY",
+        hint: "Encrypted HLS live for students",
+        detail: "<strong>READY:</strong> Set atomically in <code>completeLesson</code> alongside <code>durationSec</code>, <code>assetPrefix</code>, and the wrapped <code>LessonKey</code> row. Now visible in <code>/outline</code> and playable via <code>/playback</code> → <code>/manifest</code> → <code>/key</code>."
+      },
+      {
+        name: "FAILED",
+        hint: "Error saved in failureInfo",
+        detail: "<strong>FAILED:</strong> Set when <code>wk publish</code> hits an error (missing file, corrupt video, FFmpeg failure) and calls <code>POST /pipeline/fail/:lessonId</code>. Stores diagnostic text in <code>Lesson.failureInfo</code> for admin inspection."
+      }
+    ];
+
+    const FILES = [
+      {
+        id: "auth",
+        label: "pipelineAuth.ts",
+        path: "middleware/pipelineAuth.ts",
+        summary: "Guard in front of all 4 /pipeline/* endpoints.",
+        points: [
+          "<strong>Two valid ways in:</strong> <code>Authorization: Bearer &lt;PIPELINE_WORKER_TOKEN&gt;</code> OR an <code>auth-token</code> cookie belonging to a <code>Role.ADMIN</code> user.",
+          "<strong>Why <code>crypto.timingSafeEqual</code>?</strong> Comparing normal strings with <code>===</code> stops at the first wrong character (timing attack). <code>timingSafeEqual</code> compares every byte in constant time.",
+          "<strong>Strict boundary:</strong> Unlike <code>adminAuth</code>, <code>INSTRUCTOR</code> and <code>USER</code> roles always receive <code>403 Access Denied</code>."
+        ]
+      },
+      {
+        id: "repo",
+        label: "pipeline.repository.ts",
+        path: "src/repositories/pipeline.repository.ts",
+        summary: "Database operations engineered so workers never collide or leave half-finished lessons.",
+        points: [
+          "<strong>Atomic claim (<code>updateMany</code>):</strong> Checks <code>processState === UPLOADED</code> (or stale <code>PROCESSING</code>) and updates in one SQL query—no check-then-act race condition.",
+          "<strong>Transactional complete (<code>$transaction</code>):</strong> Updates <code>Lesson</code> to <code>READY</code> AND upserts <code>LessonKey</code> together. If either fails, both roll back so you never have a <code>READY</code> lesson without a key.",
+          "<strong>Re-encode safe:</strong> Uses <code>lessonKey.upsert</code> so re-packaging an existing lesson cleanly replaces its old key."
+        ]
+      },
+      {
+        id: "service",
+        label: "pipeline.service.ts",
+        path: "src/services/pipeline.service.ts",
+        summary: "Business rules, input safety checks, and key wrapping.",
+        points: [
+          "<strong>30-minute stale window:</strong> Calculates <code>staleBefore = now - 30 min</code> for <code>/pending</code> and <code>/claim</code>.",
+          "<strong>Strict key &amp; path validation:</strong> Strips leading/trailing slashes from <code>assetPrefix</code>, blocks <code>..</code> path traversal, and rejects base64 keys that aren't exactly 16 bytes (<code>400</code>).",
+          "<strong>Wraps key before DB write:</strong> Calls M3's <code>wrapLessonKey(rawKey)</code> with <code>KEYS_MAIN_KEY</code> so plaintext AES keys are never stored."
+        ]
+      },
+      {
+        id: "s3",
+        label: "arvanStorage.ts",
+        path: "utils/arvanStorage.ts",
+        summary: "Extended M3's AWS SigV4 signer so one shared helper handles GET text, GET binary, and PUT upload.",
+        points: [
+          "<strong><code>getPrivateObjectBuffer(key)</code>:</strong> Downloads raw <code>masters/*.mp4</code> files as a binary <code>Buffer</code> (<code>null</code> if 404).",
+          "<strong><code>putPrivateObject(key, body, contentType)</code>:</strong> Computes SHA-256 of the segment/manifest bytes and signs an S3 <code>PUT</code> directly to private Arvan storage.",
+          "<strong>Shared signer:</strong> Zero duplicated SigV4 code across M3 and M5."
+        ]
+      },
+      {
+        id: "cli",
+        label: "wk-publish.ts",
+        path: "scripts/wk-publish.ts",
+        summary: "Standalone FFmpeg packaging worker you run via pnpm run wk:publish.",
+        points: [
+          "<strong>4-second independent segments:</strong> Forces keyframes every 4s (<code>-force_key_frames expr:gte(t,n_forced*4)</code>) so seeking and retries in <code>hls.js</code> stay snappy.",
+          "<strong><code>keyinfo.txt</code> trick:</strong> Writes <code>__KEY_URI__</code> as line 1 and the local <code>enc.key</code> path as line 2. FFmpeg encrypts chunks using the local key while writing <code>URI=\"__KEY_URI__\"</code> into <code>master.m3u8</code> for M3 to rewrite dynamically!",
+          "<strong>Clean temp files:</strong> Uses an isolated <code>os.tmpdir()</code> folder and always deletes it in <code>finally</code>."
+        ]
+      }
+    ];
+
+    const ENDPOINTS = [
+      {
+        method: "GET",
+        path: "/pipeline/pending",
+        job: "List UPLOADED and stale (>30m) PROCESSING lessons ready for packaging.",
+        req: `Authorization: Bearer <PIPELINE_WORKER_TOKEN>`,
+        res: `200 OK
+{
+  "pending": [
+    {
+      "lessonId": 102,
+      "courseId": 1,
+      "masterKey": "masters/1/102.mp4",
+      "processState": "UPLOADED",
+      "processingSince": null,
+      "updatedAt": "2026-12-10T10:00:00.000Z"
+    }
+  ]
+}`
+      },
+      {
+        method: "POST",
+        path: "/pipeline/claim/:lessonId",
+        job: "Atomically lock a lesson for this worker (409 if already claimed within 30m).",
+        req: `Authorization: Bearer <PIPELINE_WORKER_TOKEN>
+// Path param: lessonId = 102`,
+        res: `200 OK
+{
+  "lesson": {
+    "id": 102,
+    "courseId": 1,
+    "masterKey": "masters/1/102.mp4",
+    "processState": "PROCESSING",
+    "processingSince": "2026-12-10T16:10:00.000Z"
+  }
+}
+// Errors: 400 Invalid ID | 403 Forbidden | 404 Not found | 409 Conflict`
+      },
+      {
+        method: "POST",
+        path: "/pipeline/complete/:lessonId",
+        job: "Wrap 16-byte AES key with KEYS_MAIN_KEY, save LessonKey, and mark lesson READY.",
+        req: `{
+  "durationSec": 420,
+  "assetPrefix": "hls/1/102/a8f3c1d2",
+  "rawKeyBase64": "<base64 of 16-byte AES-128 key>"
+}`,
+        res: `200 OK
+{
+  "success": true
+}
+// Errors: 400 Bad key/prefix | 403 Forbidden | 404 Not found | 409 Not PROCESSING`
+      },
+      {
+        method: "POST",
+        path: "/pipeline/fail/:lessonId",
+        job: "Record FFmpeg/S3 error message in failureInfo and set processState = FAILED.",
+        req: `{
+  "failureInfo": "ffprobe failed: invalid input"
+}`,
+        res: `200 OK
+{
+  "success": true
+}
+// Errors: 400 Invalid body/ID | 403 Forbidden | 404 Not found | 409 Already READY/FAILED`
+      }
+    ];
+
+    let activeFlow = 0;
+    let activeState = "PROCESSING";
+    let activeFile = "auth";
+
+    function renderFlow() {
+      document.getElementById("flow-row").innerHTML = FLOW_STEPS.map((s, idx) => `
+        <button type="button" class="flow-node ${activeFlow === idx ? "active" : ""}" data-flow="${idx}">
+          <div class="flow-num">${s.num}</div>
+          <div class="flow-title">${s.title}</div>
+          <div class="flow-sub">${s.sub}</div>
+        </button>
+      `).join("");
+      document.getElementById("flow-detail").innerHTML = FLOW_STEPS[activeFlow].detail;
+    }
+
+    function renderStates() {
+      document.getElementById("states-row").innerHTML = STATES.map(st => `
+        <button type="button" class="state-pill s-${st.name} ${activeState === st.name ? "active" : ""}" data-state="${st.name}">
+          <span class="state-name">${st.name}</span>
+          <span class="state-hint">${st.hint}</span>
+        </button>
+      `).join("");
+      const current = STATES.find(s => s.name === activeState);
+      document.getElementById("state-detail").innerHTML = current.detail;
+    }
+
+    function renderFiles() {
+      document.getElementById("file-tabs").innerHTML = FILES.map(f => `
+        <button type="button" class="tab-btn ${activeFile === f.id ? "active" : ""}" data-file="${f.id}">${f.label}</button>
+      `).join("");
+      const f = FILES.find(x => x.id === activeFile);
+      document.getElementById("file-panel").innerHTML = `
+        <div class="file-card">
+          <h3>${f.path}</h3>
+          <p>${f.summary}</p>
+          <ul class="bullet-list">
+            ${f.points.map(pt => `<li>${pt}</li>`).join("")}
+          </ul>
+        </div>
+      `;
+    }
+
+    function renderEndpoints() {
+      document.getElementById("endpoints-box").innerHTML = ENDPOINTS.map(ep => `
+        <details class="ep" open>
+          <summary class="ep-sum">
+            <span class="method m-${ep.method}">${ep.method}</span>
+            <span class="ep-path">${ep.path}</span>
+            <span class="ep-job">${ep.job}</span>
+            <span class="chip-ok">ADMIN / WORKER</span>
+          </summary>
+          <div class="ep-body">
+            <div class="io-grid">
+              <div class="code-box"><div class="code-head">Request</div><pre>${ep.req}</pre></div>
+              <div class="code-box"><div class="code-head">Response</div><pre>${ep.res}</pre></div>
+            </div>
+          </div>
+        </details>
+      `).join("");
+    }
+
+    document.addEventListener("click", (e) => {
+      const flow = e.target.closest(".flow-node");
+      if (flow) {
+        activeFlow = Number(flow.dataset.flow);
+        renderFlow();
+        return;
+      }
+      const st = e.target.closest(".state-pill");
+      if (st) {
+        activeState = st.dataset.state;
+        renderStates();
+        return;
+      }
+      const tab = e.target.closest(".tab-btn");
+      if (tab) {
+        activeFile = tab.dataset.file;
+        renderFiles();
+      }
+    });
+
+    renderFlow();
+    renderStates();
+    renderFiles();
+    renderEndpoints();
+  </script>
+</body>
+</html>

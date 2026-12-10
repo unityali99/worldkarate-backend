@@ -14,6 +14,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createPresignedGetUrl = createPresignedGetUrl;
 exports.getPrivateObjectText = getPrivateObjectText;
+exports.getPrivateObjectBuffer = getPrivateObjectBuffer;
+exports.putPrivateObject = putPrivateObject;
 exports.rewriteHlsManifest = rewriteHlsManifest;
 const crypto_1 = __importDefault(require("crypto"));
 const DEFAULT_REGION = "ir-central1";
@@ -113,26 +115,24 @@ function createPresignedGetUrl(objectKey, ttlSec, now = new Date()) {
     const signature = hmacSha256(signingKey, stringToSign).toString("hex");
     return `${baseUrl.origin}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
 }
-/**
- * Fetches a UTF-8 text object (such as master.m3u8) from the private Arvan S3
- * bucket using SigV4 Authorization headers. Returns null when not found (404).
- */
-function getPrivateObjectText(objectKey) {
+function signedPrivateRequest(method, objectKey, options) {
     return __awaiter(this, void 0, void 0, function* () {
+        var _a, _b;
         const cfg = getStorageConfig();
         const encodedKey = encodeObjectKey(objectKey);
         const baseUrl = new URL(cfg.endpoint);
         const basePath = baseUrl.pathname.replace(/\/+$/, "");
         const canonicalUri = `${basePath}/${encodeRfc3986(cfg.bucket)}/${encodedKey}`;
         const { amzDate, dateStamp } = formatAmzDate(new Date());
-        const payloadHash = sha256Hex("");
+        const payload = (_a = options === null || options === void 0 ? void 0 : options.body) !== null && _a !== void 0 ? _a : "";
+        const payloadHash = sha256Hex(payload);
         const credentialScope = `${dateStamp}/${cfg.region}/s3/aws4_request`;
         const canonicalHeaders = `host:${baseUrl.host}\n` +
             `x-amz-content-sha256:${payloadHash}\n` +
             `x-amz-date:${amzDate}\n`;
         const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
         const canonicalRequest = [
-            "GET",
+            method,
             canonicalUri,
             "",
             canonicalHeaders,
@@ -149,15 +149,25 @@ function getPrivateObjectText(objectKey) {
         const signature = hmacSha256(signingKey, stringToSign).toString("hex");
         const authorization = `AWS4-HMAC-SHA256 Credential=${cfg.accessKeyId}/${credentialScope}, ` +
             `SignedHeaders=${signedHeaders}, Signature=${signature}`;
-        const res = yield fetch(`${baseUrl.origin}${canonicalUri}`, {
-            method: "GET",
-            headers: {
-                "x-amz-date": amzDate,
-                "x-amz-content-sha256": payloadHash,
-                Authorization: authorization,
-            },
-            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        });
+        const headers = {
+            "x-amz-date": amzDate,
+            "x-amz-content-sha256": payloadHash,
+            Authorization: authorization,
+        };
+        if (options === null || options === void 0 ? void 0 : options.contentType) {
+            headers["Content-Type"] = options.contentType;
+        }
+        return fetch(`${baseUrl.origin}${canonicalUri}`, Object.assign(Object.assign({ method,
+            headers }, ((options === null || options === void 0 ? void 0 : options.body) !== undefined ? { body: Buffer.from(options.body) } : {})), { signal: AbortSignal.timeout((_b = options === null || options === void 0 ? void 0 : options.timeoutMs) !== null && _b !== void 0 ? _b : FETCH_TIMEOUT_MS) }));
+    });
+}
+/**
+ * Fetches a UTF-8 text object (such as master.m3u8) from the private Arvan S3
+ * bucket using SigV4 Authorization headers. Returns null when not found (404).
+ */
+function getPrivateObjectText(objectKey) {
+    return __awaiter(this, void 0, void 0, function* () {
+        const res = yield signedPrivateRequest("GET", objectKey);
         if (res.status === 404) {
             return null;
         }
@@ -165,6 +175,38 @@ function getPrivateObjectText(objectKey) {
             throw new Error(`Arvan S3 GET ${objectKey} failed with HTTP ${res.status}`);
         }
         return res.text();
+    });
+}
+/**
+ * Downloads a binary object (such as a raw master video) from the private
+ * Arvan S3 bucket. Returns null when not found (404).
+ */
+function getPrivateObjectBuffer(objectKey_1) {
+    return __awaiter(this, arguments, void 0, function* (objectKey, timeoutMs = 120000) {
+        const res = yield signedPrivateRequest("GET", objectKey, { timeoutMs });
+        if (res.status === 404) {
+            return null;
+        }
+        if (!res.ok) {
+            throw new Error(`Arvan S3 GET ${objectKey} failed with HTTP ${res.status}`);
+        }
+        return Buffer.from(yield res.arrayBuffer());
+    });
+}
+/**
+ * Uploads a binary or text object (such as encrypted HLS segments or manifests)
+ * to the private Arvan S3 bucket using SigV4 Authorization headers.
+ */
+function putPrivateObject(objectKey_1, body_1, contentType_1) {
+    return __awaiter(this, arguments, void 0, function* (objectKey, body, contentType, timeoutMs = 120000) {
+        const res = yield signedPrivateRequest("PUT", objectKey, {
+            body,
+            contentType,
+            timeoutMs,
+        });
+        if (!res.ok) {
+            throw new Error(`Arvan S3 PUT ${objectKey} failed with HTTP ${res.status}`);
+        }
     });
 }
 /**

@@ -397,6 +397,7 @@
     }
 
     .b-LIVE { background: rgba(34, 197, 94, 0.13); color: #4ade80; border-color: rgba(34, 197, 94, 0.3); }
+    .b-DONE { background: rgba(34, 197, 94, 0.16); color: #4ade80; border-color: rgba(34, 197, 94, 0.38); }
     .b-M2 { background: rgba(56, 189, 248, 0.13); color: #38bdf8; border-color: rgba(56, 189, 248, 0.3); }
     .b-M3 { background: rgba(6, 182, 212, 0.13); color: #22d3ee; border-color: rgba(6, 182, 212, 0.3); }
     .b-M4 { background: rgba(168, 85, 247, 0.13); color: #c084fc; border-color: rgba(168, 85, 247, 0.3); }
@@ -543,11 +544,11 @@
   <div class="container">
     <header>
       <div class="eyebrow">WorldKarate Backend • Complete API Blueprint</div>
-      <h1>Full Backend Big Picture (Live + M2–M5 + Authoring)</h1>
+      <h1>Full Backend Big Picture (Core + M2–M5 Built + Authoring)</h1>
       <p class="subtitle">
-        Every endpoint in the finished WorldKarate platform: what it does, which roles can access it,
-        how authentication/authorization works, and exact request &amp; response contracts.
-        Click any endpoint to inspect its payload.
+        Every endpoint in the WorldKarate platform: 16 core endpoints + all 9 M2–M5 video &amp; pipeline
+        endpoints are built and tested (80/80 tests), plus the 8 planned authoring endpoints.
+        Click any endpoint to inspect its contract.
       </p>
       <div class="stats" id="stats-bar"></div>
     </header>
@@ -1215,15 +1216,15 @@ Cache-Control: no-store
         milestone: "M4",
         method: "PUT",
         path: "/course/:id/lesson/:lessonId/progress",
-        job: "Upsert viewer's current playback timestamp (positionSec) and mark completedAt once positionSec >= durationSec - 5.",
+        job: "Upsert viewer's current playback timestamp (positionSec, floored & clamped to durationSec) and mark completedAt once positionSec >= durationSec - 5.",
         roles: ["USER", "ENROLLED", "INSTRUCTOR", "ADMIN"],
-        auth: "auth-token Cookie (authorization) + canPlay check",
+        auth: "auth-token Cookie (authorization) + canPlay check + Zod validation",
         request: `{
   "positionSec": 312
 }`,
         response: `204 No Content`,
-        errors: "400 Invalid positionSec | 403 Not logged in or not enrolled | 404 Lesson not READY",
-        notes: "Called periodically (~every 10s) and on pause/ended so students can resume on any device."
+        errors: "400 Invalid positionSec or IDs | 403 Not logged in or not enrolled | 404 Lesson not READY",
+        notes: "Preserves existing completedAt when rewatching from earlier timestamps."
       },
 
       // ======================== VIDEO PIPELINE (M5) ========================
@@ -1232,7 +1233,7 @@ Cache-Control: no-store
         milestone: "M5",
         method: "GET",
         path: "/pipeline/pending",
-        job: "List lessons with processState = UPLOADED (or stale PROCESSING) waiting to be transcoded.",
+        job: "List lessons with processState = UPLOADED or stale PROCESSING (> 30 min) waiting to be transcoded.",
         roles: ["ADMIN", "WORKER"],
         auth: "Bearer PIPELINE_WORKER_TOKEN (timingSafeEqual) or ADMIN cookie",
         request: `Authorization: Bearer <PIPELINE_WORKER_TOKEN>`,
@@ -1244,6 +1245,7 @@ Cache-Control: no-store
       "courseId": 1,
       "masterKey": "masters/1/102.mp4",
       "processState": "UPLOADED",
+      "processingSince": null,
       "updatedAt": "2026-12-08T18:00:00.000Z"
     }
   ]
@@ -1255,7 +1257,7 @@ Cache-Control: no-store
         milestone: "M5",
         method: "POST",
         path: "/pipeline/claim/:lessonId",
-        job: "Atomically claim a lesson (UPLOADED -> PROCESSING) and record processingSince timestamp to prevent double-work.",
+        job: "Atomically claim an UPLOADED (or stale > 30m PROCESSING) lesson and set processingSince to prevent double-work.",
         roles: ["ADMIN", "WORKER"],
         auth: "Bearer PIPELINE_WORKER_TOKEN or ADMIN cookie",
         request: `Authorization: Bearer <PIPELINE_WORKER_TOKEN>`,
@@ -1269,7 +1271,7 @@ Cache-Control: no-store
     "processingSince": "2026-12-09T00:10:00.000Z"
   }
 }`,
-        errors: "403 Unauthorized | 404 Lesson not found | 409 Already claimed by another worker"
+        errors: "400 Invalid lessonId | 403 Unauthorized | 404 Lesson/masterKey missing | 409 Already claimed by another worker"
       },
       {
         domain: "Video Pipeline (Worker)",
@@ -1278,7 +1280,7 @@ Cache-Control: no-store
         path: "/pipeline/complete/:lessonId",
         job: "Receive durationSec, assetPrefix, and raw 16-byte AES key; wrap key with KEYS_MAIN_KEY (AES-256-GCM + iv + authTag), save LessonKey, mark lesson READY.",
         roles: ["ADMIN", "WORKER"],
-        auth: "Bearer PIPELINE_WORKER_TOKEN or ADMIN cookie",
+        auth: "Bearer PIPELINE_WORKER_TOKEN or ADMIN cookie + Zod validation",
         request: `{
   "durationSec": 890,
   "assetPrefix": "hls/1/102/a8f3c1d2",
@@ -1288,16 +1290,16 @@ Cache-Control: no-store
 {
   "success": true
 }`,
-        errors: "400 Invalid key length / payload | 403 Unauthorized | 404 Lesson not found | 409 Lesson not in PROCESSING state"
+        errors: "400 Invalid key length / assetPrefix | 403 Unauthorized | 404 Lesson not found | 409 Lesson not in PROCESSING state"
       },
       {
         domain: "Video Pipeline (Worker)",
         milestone: "M5",
         method: "POST",
         path: "/pipeline/fail/:lessonId",
-        job: "Record FFmpeg/S3 transcode error details in failureInfo and transition processState to FAILED.",
+        job: "Record FFmpeg/S3 transcode error details in failureInfo and transition UPLOADED/PROCESSING lesson to FAILED.",
         roles: ["ADMIN", "WORKER"],
-        auth: "Bearer PIPELINE_WORKER_TOKEN or ADMIN cookie",
+        auth: "Bearer PIPELINE_WORKER_TOKEN or ADMIN cookie + Zod validation",
         request: `{
   "failureInfo": "ffprobe failed: unsupported codec in masters/1/102.mp4"
 }`,
@@ -1305,7 +1307,7 @@ Cache-Control: no-store
 {
   "success": true
 }`,
-        errors: "403 Unauthorized | 404 Lesson not found"
+        errors: "400 Invalid lessonId or failureInfo | 403 Unauthorized | 404 Lesson not found | 409 Lesson already READY/FAILED"
       },
 
       // ======================== PLANNED AUTHORING OVERHAUL ========================
@@ -1473,11 +1475,13 @@ Cache-Control: no-store
     }
 
     function renderStats() {
+      const builtVideo = ENDPOINTS.filter(e => ["M2", "M3", "M4", "M5"].includes(e.milestone)).length;
+      const coreLive = ENDPOINTS.filter(e => e.milestone === "LIVE").length;
       const counts = {
         Total: ENDPOINTS.length,
-        Live: ENDPOINTS.filter(e => e.milestone === "LIVE").length,
-        "M2–M5 Video": ENDPOINTS.filter(e => ["M2", "M3", "M4", "M5"].includes(e.milestone)).length,
-        Authoring: ENDPOINTS.filter(e => e.milestone === "AUTHORING").length
+        "Built (Core + M2–M5)": coreLive + builtVideo,
+        "M2–M5 Video (Built)": builtVideo,
+        "Authoring (Planned)": ENDPOINTS.filter(e => e.milestone === "AUTHORING").length
       };
       const bar = document.getElementById("stats-bar");
       bar.innerHTML = Object.entries(counts)
@@ -1552,6 +1556,7 @@ Cache-Control: no-store
               <span class="ep-path">${escapeHtml(ep.path)}</span>
               <span class="ep-job">${escapeHtml(ep.job)}</span>
               <span class="ep-badges">
+                ${["M2", "M3", "M4", "M5"].includes(ep.milestone) ? `<span class="badge b-DONE">BUILT</span>` : ""}
                 <span class="badge b-${ep.milestone}">${ep.milestone}</span>
                 ${roleTags}
               </span>
