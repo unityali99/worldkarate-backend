@@ -50,6 +50,7 @@ export class PipelineRepository {
    */
   static async findPendingLessons(
     staleBefore: Date,
+    courseId?: number,
   ): Promise<PendingLessonRecord[]> {
     return prisma.lesson.findMany({
       where: {
@@ -57,6 +58,7 @@ export class PipelineRepository {
         masterKey: { not: null },
         section: {
           deletedAt: null,
+          ...(courseId !== undefined ? { courseId } : {}),
           course: { deletedAt: null },
         },
         OR: [

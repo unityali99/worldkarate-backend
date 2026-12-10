@@ -75,6 +75,25 @@ describe("M5 Pipeline Routes & Service", () => {
     });
   });
 
+  it("GET /pipeline/pending supports optional ?courseId= filter and validates it", async () => {
+    const app = buildApp();
+    (PipelineRepository.findPendingLessons as any).mockResolvedValue([]);
+
+    const filteredRes = await request(app)
+      .get("/pipeline/pending?courseId=5")
+      .set("Authorization", WORKER_HEADER);
+    expect(filteredRes.status).toBe(200);
+    expect(PipelineRepository.findPendingLessons).toHaveBeenCalledWith(
+      expect.any(Date),
+      5,
+    );
+
+    const badRes = await request(app)
+      .get("/pipeline/pending?courseId=abc")
+      .set("Authorization", WORKER_HEADER);
+    expect(badRes.status).toBe(400);
+  });
+
   it("POST /pipeline/claim/:lessonId handles 200, 400, 404, and 409", async () => {
     const app = buildApp();
 

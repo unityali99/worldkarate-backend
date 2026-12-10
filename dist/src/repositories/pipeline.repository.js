@@ -19,16 +19,13 @@ class PipelineRepository {
     /**
      * Lists non-deleted lessons waiting to be packaged (UPLOADED or stale PROCESSING).
      */
-    static findPendingLessons(staleBefore) {
+    static findPendingLessons(staleBefore, courseId) {
         return __awaiter(this, void 0, void 0, function* () {
             return db_1.default.lesson.findMany({
                 where: {
                     deletedAt: null,
                     masterKey: { not: null },
-                    section: {
-                        deletedAt: null,
-                        course: { deletedAt: null },
-                    },
+                    section: Object.assign(Object.assign({ deletedAt: null }, (courseId !== undefined ? { courseId } : {})), { course: { deletedAt: null } }),
                     OR: [
                         { processState: client_1.LessonProcessState.UPLOADED },
                         {

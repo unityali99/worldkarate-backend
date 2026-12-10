@@ -11,7 +11,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PipelineController = void 0;
 const pipeline_service_1 = require("../services/pipeline.service");
-function parseLessonId(raw) {
+function parsePositiveInt(raw) {
     if (!raw || !/^\d+$/.test(raw)) {
         return null;
     }
@@ -19,15 +19,25 @@ function parseLessonId(raw) {
     return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 class PipelineController {
-    static listPending(_req, res) {
+    static listPending(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
-            const result = yield pipeline_service_1.PipelineService.listPending();
+            let courseId;
+            if (req.query.courseId !== undefined) {
+                const parsed = typeof req.query.courseId === "string"
+                    ? parsePositiveInt(req.query.courseId)
+                    : null;
+                if (parsed === null) {
+                    return res.status(400).json({ message: "شناسه دوره نامعتبر است" });
+                }
+                courseId = parsed;
+            }
+            const result = yield pipeline_service_1.PipelineService.listPending(courseId);
             return res.status(200).json({ pending: result.pending });
         });
     }
     static claim(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
-            const lessonId = parseLessonId(req.params.lessonId);
+            const lessonId = parsePositiveInt(req.params.lessonId);
             if (lessonId === null) {
                 return res.status(400).json({ message: "شناسه درس نامعتبر است" });
             }
@@ -40,7 +50,7 @@ class PipelineController {
     }
     static complete(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
-            const lessonId = parseLessonId(req.params.lessonId);
+            const lessonId = parsePositiveInt(req.params.lessonId);
             if (lessonId === null) {
                 return res.status(400).json({ message: "شناسه درس نامعتبر است" });
             }
@@ -53,7 +63,7 @@ class PipelineController {
     }
     static fail(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
-            const lessonId = parseLessonId(req.params.lessonId);
+            const lessonId = parsePositiveInt(req.params.lessonId);
             if (lessonId === null) {
                 return res.status(400).json({ message: "شناسه درس نامعتبر است" });
             }

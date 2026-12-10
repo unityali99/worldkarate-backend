@@ -54,10 +54,10 @@ function resolveMissReason(lessonId_1) {
     });
 }
 class PipelineService {
-    static listPending() {
-        return __awaiter(this, arguments, void 0, function* (now = new Date()) {
+    static listPending(courseId_1) {
+        return __awaiter(this, arguments, void 0, function* (courseId, now = new Date()) {
             const staleBefore = new Date(now.getTime() - exports.PROCESSING_TIMEOUT_MS);
-            const rows = yield pipeline_repository_1.PipelineRepository.findPendingLessons(staleBefore);
+            const rows = yield pipeline_repository_1.PipelineRepository.findPendingLessons(staleBefore, courseId);
             return {
                 status: 200,
                 pending: rows.map((row) => ({

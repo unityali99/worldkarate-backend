@@ -89,7 +89,7 @@ export function parseCliArgs(argv: string[]): CliOptions {
     if (arg === "--file" && next) {
       opts.file = next;
       i++;
-    } else if (arg === "--course" && next) {
+    } else if ((arg === "--course" || arg === "--courseId") && next) {
       opts.courseId = Number(next);
       i++;
     } else if (arg === "--lesson" && next) {
@@ -105,6 +105,16 @@ export function parseCliArgs(argv: string[]): CliOptions {
   }
 
   return opts;
+}
+
+export function buildPendingEndpoint(courseId?: number): string {
+  if (courseId === undefined) {
+    return "/pipeline/pending";
+  }
+  if (!Number.isInteger(courseId) || courseId <= 0) {
+    throw new Error(`Invalid courseId: ${courseId}`);
+  }
+  return `/pipeline/pending?courseId=${courseId}`;
 }
 
 async function pipelineFetch<T>(
@@ -267,12 +277,13 @@ async function runCli() {
     return;
   }
 
+  const pendingEndpoint = buildPendingEndpoint(opts.courseId);
   const pendingRes = await pipelineFetch<{
     pending: Array<{ lessonId: number; courseId: number; masterKey: string }>;
-  }>(opts.apiBaseUrl, workerToken, "/pipeline/pending");
+  }>(opts.apiBaseUrl, workerToken, pendingEndpoint);
 
   if (pendingRes.status !== 200) {
-    throw new Error(`Failed to fetch /pipeline/pending (${pendingRes.status})`);
+    throw new Error(`Failed to fetch ${pendingEndpoint} (${pendingRes.status})`);
   }
 
   const jobs =

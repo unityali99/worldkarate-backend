@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { PipelineService } from "../services/pipeline.service";
 
-function parseLessonId(raw: string | undefined): number | null {
+function parsePositiveInt(raw: string | undefined): number | null {
   if (!raw || !/^\d+$/.test(raw)) {
     return null;
   }
@@ -10,13 +10,25 @@ function parseLessonId(raw: string | undefined): number | null {
 }
 
 export class PipelineController {
-  static async listPending(_req: Request, res: Response) {
-    const result = await PipelineService.listPending();
+  static async listPending(req: Request, res: Response) {
+    let courseId: number | undefined;
+    if (req.query.courseId !== undefined) {
+      const parsed =
+        typeof req.query.courseId === "string"
+          ? parsePositiveInt(req.query.courseId)
+          : null;
+      if (parsed === null) {
+        return res.status(400).json({ message: "شناسه دوره نامعتبر است" });
+      }
+      courseId = parsed;
+    }
+
+    const result = await PipelineService.listPending(courseId);
     return res.status(200).json({ pending: result.pending });
   }
 
   static async claim(req: Request, res: Response) {
-    const lessonId = parseLessonId(req.params.lessonId);
+    const lessonId = parsePositiveInt(req.params.lessonId);
     if (lessonId === null) {
       return res.status(400).json({ message: "شناسه درس نامعتبر است" });
     }
@@ -30,7 +42,7 @@ export class PipelineController {
   }
 
   static async complete(req: Request, res: Response) {
-    const lessonId = parseLessonId(req.params.lessonId);
+    const lessonId = parsePositiveInt(req.params.lessonId);
     if (lessonId === null) {
       return res.status(400).json({ message: "شناسه درس نامعتبر است" });
     }
@@ -44,7 +56,7 @@ export class PipelineController {
   }
 
   static async fail(req: Request, res: Response) {
-    const lessonId = parseLessonId(req.params.lessonId);
+    const lessonId = parsePositiveInt(req.params.lessonId);
     if (lessonId === null) {
       return res.status(400).json({ message: "شناسه درس نامعتبر است" });
     }

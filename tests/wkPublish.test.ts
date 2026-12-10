@@ -4,6 +4,7 @@ import {
   buildAssetPrefix,
   buildFfmpegHlsArgs,
   buildKeyInfoContent,
+  buildPendingEndpoint,
   parseCliArgs,
   parseFfprobeDuration,
 } from "../scripts/wk-publish";
@@ -68,6 +69,11 @@ describe("wk-publish helpers", () => {
       apiBaseUrl: "https://api.worldkarate.ir",
       limit: 2,
     });
+
+    expect(parseCliArgs(["--courseId", "12"]).courseId).toBe(12);
+    expect(buildPendingEndpoint()).toBe("/pipeline/pending");
+    expect(buildPendingEndpoint(12)).toBe("/pipeline/pending?courseId=12");
+    expect(() => buildPendingEndpoint(-1)).toThrow("Invalid courseId");
   });
 });
 

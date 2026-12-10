@@ -60,9 +60,12 @@ async function resolveMissReason(
 }
 
 export class PipelineService {
-  static async listPending(now = new Date()) {
+  static async listPending(courseId?: number, now = new Date()) {
     const staleBefore = new Date(now.getTime() - PROCESSING_TIMEOUT_MS);
-    const rows = await PipelineRepository.findPendingLessons(staleBefore);
+    const rows = await PipelineRepository.findPendingLessons(
+      staleBefore,
+      courseId,
+    );
 
     return {
       status: 200 as const,
