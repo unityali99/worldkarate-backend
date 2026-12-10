@@ -12,6 +12,7 @@ const adminAuth_1 = require("../../middleware/adminAuth");
 const validate_1 = require("../../middleware/validate");
 const asyncHandler_1 = require("../../middleware/asyncHandler");
 const Course_1 = __importDefault(require("../../schemas/Course"));
+const LessonProgress_1 = __importDefault(require("../../schemas/LessonProgress"));
 const router = (0, express_1.Router)();
 // Public course fetching
 router.get("/fetch-course", (0, asyncHandler_1.asyncHandler)(course_controller_1.CourseController.getAll));
@@ -21,6 +22,7 @@ router.get("/course/:id/outline", optionalAuthorization_1.optionalAuthorization,
 router.get("/course/:id/lesson/:lessonId/playback", optionalAuthorization_1.optionalAuthorization, (0, asyncHandler_1.asyncHandler)(playback_controller_1.PlaybackController.getPlayback));
 router.get("/course/:id/lesson/:lessonId/manifest", (0, asyncHandler_1.asyncHandler)(playback_controller_1.PlaybackController.getManifest));
 router.get("/course/:id/lesson/:lessonId/key", (0, asyncHandler_1.asyncHandler)(playback_controller_1.PlaybackController.getKey));
+router.put("/course/:id/lesson/:lessonId/progress", authorization_1.authorization, (0, validate_1.validate)(LessonProgress_1.default), (0, asyncHandler_1.asyncHandler)(playback_controller_1.PlaybackController.updateProgress));
 // Admin course management
 router.post("/create-course", authorization_1.authorization, adminAuth_1.adminAuth, (0, validate_1.validate)(Course_1.default), (0, asyncHandler_1.asyncHandler)(course_controller_1.CourseController.create));
 router.delete("/delete-course/:courseId", authorization_1.authorization, adminAuth_1.adminAuth, (0, asyncHandler_1.asyncHandler)(course_controller_1.CourseController.delete));

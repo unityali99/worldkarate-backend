@@ -18,6 +18,14 @@ function parsePositiveInt(raw) {
     const value = Number(raw);
     return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
+function parseCourseAndLessonIds(req) {
+    const courseId = parsePositiveInt(req.params.id);
+    const lessonId = parsePositiveInt(req.params.lessonId);
+    if (courseId === null || lessonId === null) {
+        return null;
+    }
+    return { courseId, lessonId };
+}
 class PlaybackController {
     static getOutline(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
@@ -34,14 +42,13 @@ class PlaybackController {
     }
     static getPlayback(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
-            const courseId = parsePositiveInt(req.params.id);
-            const lessonId = parsePositiveInt(req.params.lessonId);
-            if (courseId === null || lessonId === null) {
+            const ids = parseCourseAndLessonIds(req);
+            if (!ids) {
                 return res
                     .status(400)
                     .json({ message: "شناسه دوره یا درس نامعتبر است" });
             }
-            const result = yield playback_service_1.PlaybackService.createPlaybackSession(courseId, lessonId, req.user);
+            const result = yield playback_service_1.PlaybackService.createPlaybackSession(ids.courseId, ids.lessonId, req.user);
             if (result.status !== 200) {
                 return res.status(result.status).json({ message: result.message });
             }
@@ -53,15 +60,14 @@ class PlaybackController {
     }
     static getManifest(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
-            const courseId = parsePositiveInt(req.params.id);
-            const lessonId = parsePositiveInt(req.params.lessonId);
-            if (courseId === null || lessonId === null) {
+            const ids = parseCourseAndLessonIds(req);
+            if (!ids) {
                 return res
                     .status(400)
                     .json({ message: "شناسه دوره یا درس نامعتبر است" });
             }
             const token = typeof req.query.t === "string" ? req.query.t : undefined;
-            const result = yield playback_service_1.PlaybackService.getLessonManifest(courseId, lessonId, token);
+            const result = yield playback_service_1.PlaybackService.getLessonManifest(ids.courseId, ids.lessonId, token);
             if (result.status !== 200) {
                 return res.status(result.status).json({ message: result.message });
             }
@@ -72,21 +78,35 @@ class PlaybackController {
     }
     static getKey(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
-            const courseId = parsePositiveInt(req.params.id);
-            const lessonId = parsePositiveInt(req.params.lessonId);
-            if (courseId === null || lessonId === null) {
+            const ids = parseCourseAndLessonIds(req);
+            if (!ids) {
                 return res
                     .status(400)
                     .json({ message: "شناسه دوره یا درس نامعتبر است" });
             }
             const token = typeof req.query.t === "string" ? req.query.t : undefined;
-            const result = yield playback_service_1.PlaybackService.getLessonKey(courseId, lessonId, token);
+            const result = yield playback_service_1.PlaybackService.getLessonKey(ids.courseId, ids.lessonId, token);
             if (result.status !== 200) {
                 return res.status(result.status).json({ message: result.message });
             }
             res.setHeader("Cache-Control", "no-store");
             res.setHeader("Content-Type", "application/octet-stream");
             return res.status(200).send(result.key);
+        });
+    }
+    static updateProgress(req, res) {
+        return __awaiter(this, void 0, void 0, function* () {
+            const ids = parseCourseAndLessonIds(req);
+            if (!ids) {
+                return res
+                    .status(400)
+                    .json({ message: "شناسه دوره یا درس نامعتبر است" });
+            }
+            const result = yield playback_service_1.PlaybackService.updateLessonProgress(ids.courseId, ids.lessonId, req.user, req.body.positionSec);
+            if (result.status !== 204) {
+                return res.status(result.status).json({ message: result.message });
+            }
+            return res.status(204).end();
         });
     }
 }

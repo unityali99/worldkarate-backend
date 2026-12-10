@@ -37,6 +37,7 @@ export interface OutlineCourseRecord {
 
 export interface PlaybackLessonRecord {
   id: number;
+  durationSec: number;
   isPreview: boolean;
   processState: LessonProcessState;
   assetPrefix: string | null;
@@ -128,6 +129,7 @@ export class PlaybackRepository {
       where: { id: lessonId },
       select: {
         id: true,
+        durationSec: true,
         isPreview: true,
         processState: true,
         assetPrefix: true,
@@ -161,6 +163,7 @@ export class PlaybackRepository {
       where: { id: lessonId },
       select: {
         id: true,
+        durationSec: true,
         isPreview: true,
         processState: true,
         assetPrefix: true,
@@ -187,6 +190,31 @@ export class PlaybackRepository {
             },
           },
         },
+      },
+    });
+  }
+
+  /**
+   * Saves the viewer's playback position and preserves an existing
+   * completedAt timestamp when rewatching from earlier positions.
+   */
+  static async upsertLessonProgress(
+    userId: number,
+    lessonId: number,
+    positionSec: number,
+    completedAt?: Date,
+  ) {
+    return prisma.lessonProgress.upsert({
+      where: { userId_lessonId: { userId, lessonId } },
+      create: {
+        userId,
+        lessonId,
+        positionSec,
+        completedAt: completedAt ?? null,
+      },
+      update: {
+        positionSec,
+        ...(completedAt !== undefined ? { completedAt } : {}),
       },
     });
   }

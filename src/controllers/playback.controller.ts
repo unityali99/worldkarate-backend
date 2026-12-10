@@ -9,6 +9,17 @@ function parsePositiveInt(raw: string | undefined): number | null {
   return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 
+function parseCourseAndLessonIds(
+  req: Request,
+): { courseId: number; lessonId: number } | null {
+  const courseId = parsePositiveInt(req.params.id);
+  const lessonId = parsePositiveInt(req.params.lessonId);
+  if (courseId === null || lessonId === null) {
+    return null;
+  }
+  return { courseId, lessonId };
+}
+
 export class PlaybackController {
   static async getOutline(req: Request, res: Response) {
     const courseId = parsePositiveInt(req.params.id);
@@ -25,17 +36,16 @@ export class PlaybackController {
   }
 
   static async getPlayback(req: Request, res: Response) {
-    const courseId = parsePositiveInt(req.params.id);
-    const lessonId = parsePositiveInt(req.params.lessonId);
-    if (courseId === null || lessonId === null) {
+    const ids = parseCourseAndLessonIds(req);
+    if (!ids) {
       return res
         .status(400)
         .json({ message: "شناسه دوره یا درس نامعتبر است" });
     }
 
     const result = await PlaybackService.createPlaybackSession(
-      courseId,
-      lessonId,
+      ids.courseId,
+      ids.lessonId,
       req.user,
     );
     if (result.status !== 200) {
@@ -49,9 +59,8 @@ export class PlaybackController {
   }
 
   static async getManifest(req: Request, res: Response) {
-    const courseId = parsePositiveInt(req.params.id);
-    const lessonId = parsePositiveInt(req.params.lessonId);
-    if (courseId === null || lessonId === null) {
+    const ids = parseCourseAndLessonIds(req);
+    if (!ids) {
       return res
         .status(400)
         .json({ message: "شناسه دوره یا درس نامعتبر است" });
@@ -59,8 +68,8 @@ export class PlaybackController {
 
     const token = typeof req.query.t === "string" ? req.query.t : undefined;
     const result = await PlaybackService.getLessonManifest(
-      courseId,
-      lessonId,
+      ids.courseId,
+      ids.lessonId,
       token,
     );
     if (result.status !== 200) {
@@ -73,9 +82,8 @@ export class PlaybackController {
   }
 
   static async getKey(req: Request, res: Response) {
-    const courseId = parsePositiveInt(req.params.id);
-    const lessonId = parsePositiveInt(req.params.lessonId);
-    if (courseId === null || lessonId === null) {
+    const ids = parseCourseAndLessonIds(req);
+    if (!ids) {
       return res
         .status(400)
         .json({ message: "شناسه دوره یا درس نامعتبر است" });
@@ -83,8 +91,8 @@ export class PlaybackController {
 
     const token = typeof req.query.t === "string" ? req.query.t : undefined;
     const result = await PlaybackService.getLessonKey(
-      courseId,
-      lessonId,
+      ids.courseId,
+      ids.lessonId,
       token,
     );
     if (result.status !== 200) {
@@ -94,5 +102,26 @@ export class PlaybackController {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Content-Type", "application/octet-stream");
     return res.status(200).send(result.key);
+  }
+
+  static async updateProgress(req: Request, res: Response) {
+    const ids = parseCourseAndLessonIds(req);
+    if (!ids) {
+      return res
+        .status(400)
+        .json({ message: "شناسه دوره یا درس نامعتبر است" });
+    }
+
+    const result = await PlaybackService.updateLessonProgress(
+      ids.courseId,
+      ids.lessonId,
+      req.user!,
+      req.body.positionSec,
+    );
+    if (result.status !== 204) {
+      return res.status(result.status).json({ message: result.message });
+    }
+
+    return res.status(204).end();
   }
 }

@@ -7,6 +7,7 @@ import { adminAuth } from "../../middleware/adminAuth";
 import { validate } from "../../middleware/validate";
 import { asyncHandler } from "../../middleware/asyncHandler";
 import Course from "../../schemas/Course";
+import LessonProgressSchema from "../../schemas/LessonProgress";
 
 const router = Router();
 
@@ -32,6 +33,12 @@ router.get(
 router.get(
   "/course/:id/lesson/:lessonId/key",
   asyncHandler(PlaybackController.getKey),
+);
+router.put(
+  "/course/:id/lesson/:lessonId/progress",
+  authorization,
+  validate(LessonProgressSchema),
+  asyncHandler(PlaybackController.updateProgress),
 );
 
 // Admin course management

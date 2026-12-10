@@ -76,6 +76,7 @@ class PlaybackRepository {
                 where: { id: lessonId },
                 select: {
                     id: true,
+                    durationSec: true,
                     isPreview: true,
                     processState: true,
                     assetPrefix: true,
@@ -108,6 +109,7 @@ class PlaybackRepository {
                 where: { id: lessonId },
                 select: {
                     id: true,
+                    durationSec: true,
                     isPreview: true,
                     processState: true,
                     assetPrefix: true,
@@ -135,6 +137,24 @@ class PlaybackRepository {
                         },
                     },
                 },
+            });
+        });
+    }
+    /**
+     * Saves the viewer's playback position and preserves an existing
+     * completedAt timestamp when rewatching from earlier positions.
+     */
+    static upsertLessonProgress(userId, lessonId, positionSec, completedAt) {
+        return __awaiter(this, void 0, void 0, function* () {
+            return db_1.default.lessonProgress.upsert({
+                where: { userId_lessonId: { userId, lessonId } },
+                create: {
+                    userId,
+                    lessonId,
+                    positionSec,
+                    completedAt: completedAt !== null && completedAt !== void 0 ? completedAt : null,
+                },
+                update: Object.assign({ positionSec }, (completedAt !== undefined ? { completedAt } : {})),
             });
         });
     }

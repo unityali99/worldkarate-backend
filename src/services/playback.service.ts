@@ -96,6 +96,22 @@ export function canPlay(input: CanPlayInput): CanPlayResult {
   };
 }
 
+export const COMPLETION_THRESHOLD_SEC = 5;
+
+export function evaluateLessonProgress(
+  rawPositionSec: number,
+  durationSec: number,
+): { positionSec: number; completed: boolean } {
+  const floored = Math.max(0, Math.floor(rawPositionSec));
+  const positionSec =
+    durationSec > 0 ? Math.min(floored, durationSec) : floored;
+  const completed =
+    durationSec > 0 &&
+    positionSec >= Math.max(0, durationSec - COMPLETION_THRESHOLD_SEC);
+
+  return { positionSec, completed };
+}
+
 function buildBackendUrl(path: string): string {
   const baseUrl = (process.env.BACKEND_URL || "").replace(/\/+$/, "");
   return baseUrl ? `${baseUrl}${path}` : path;
@@ -122,19 +138,15 @@ function verifyRouteTicket(
   return { payload };
 }
 
-async function authorizeLessonForTicket(
+async function checkLessonAccess(
   lesson: PlaybackLessonRecord | null,
   courseId: number,
-  ticket: PlaybackTicketPayload,
+  user?: ViewerUser | null,
 ): Promise<{ status: 403 | 404; message: string } | null> {
   if (!lesson || lesson.section.courseId !== courseId) {
     return { status: 404, message: "درس یافت نشد" };
   }
 
-  const user =
-    ticket.uid !== undefined
-      ? await UserRepository.findById(ticket.uid)
-      : null;
   const course = lesson.section.course;
   const privileged = isCoursePrivileged(course, user);
   const isEnrolled =
@@ -157,6 +169,19 @@ async function authorizeLessonForTicket(
   }
 
   return null;
+}
+
+async function authorizeLessonForTicket(
+  lesson: PlaybackLessonRecord | null,
+  courseId: number,
+  ticket: PlaybackTicketPayload,
+): Promise<{ status: 403 | 404; message: string } | null> {
+  const user =
+    ticket.uid !== undefined
+      ? await UserRepository.findById(ticket.uid)
+      : null;
+
+  return checkLessonAccess(lesson, courseId, user);
 }
 
 export class PlaybackService {
@@ -239,42 +264,16 @@ export class PlaybackService {
     user?: ViewerUser,
   ) {
     const lesson = await PlaybackRepository.findLessonForPlayback(lessonId);
-    if (!lesson || lesson.section.courseId !== courseId) {
-      return {
-        status: 404 as const,
-        message: "درس یافت نشد",
-      };
-    }
-
-    const course = lesson.section.course;
-    const privileged = isCoursePrivileged(course, user);
-    const isEnrolled =
-      user && !privileged && !lesson.isPreview
-        ? Boolean(
-            await UserRepository.findUserCourseEnrollment(user.id, courseId),
-          )
-        : false;
-
-    const access = canPlay({
-      course,
-      sectionDeletedAt: lesson.section.deletedAt,
-      lesson,
-      user,
-      isEnrolled,
-    });
-
-    if ("status" in access) {
-      return {
-        status: access.status,
-        message: access.message,
-      };
+    const denial = await checkLessonAccess(lesson, courseId, user);
+    if (denial) {
+      return denial;
     }
 
     const { token, expiresAt } = signPlaybackTicket({
       cid: courseId,
       lid: lessonId,
       uid: user?.id,
-      prv: lesson.isPreview,
+      prv: lesson!.isPreview,
     });
 
     const manifestUrl = buildBackendUrl(
@@ -373,5 +372,36 @@ export class PlaybackService {
       status: 200 as const,
       key,
     };
+  }
+
+  /**
+   * Authorizes lesson access via canPlay, clamps/evaluates the playback
+   * position against durationSec, and upserts LessonProgress.
+   */
+  static async updateLessonProgress(
+    courseId: number,
+    lessonId: number,
+    user: ViewerUser,
+    rawPositionSec: number,
+  ) {
+    const lesson = await PlaybackRepository.findLessonForPlayback(lessonId);
+    const denial = await checkLessonAccess(lesson, courseId, user);
+    if (denial) {
+      return denial;
+    }
+
+    const { positionSec, completed } = evaluateLessonProgress(
+      rawPositionSec,
+      lesson!.durationSec,
+    );
+
+    await PlaybackRepository.upsertLessonProgress(
+      user.id,
+      lessonId,
+      positionSec,
+      completed ? new Date() : undefined,
+    );
+
+    return { status: 204 as const };
   }
 }

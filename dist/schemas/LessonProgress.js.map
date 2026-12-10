@@ -1,0 +1,1 @@
+{"version":3,"file":"LessonProgress.js","sourceRoot":"","sources":["../../schemas/LessonProgress.ts"],"names":[],"mappings":";;AAAA,6BAAwB;AAExB,MAAM,oBAAoB,GAAG,OAAC,CAAC,MAAM,CAAC;IACpC,WAAW,EAAE,OAAC;SACX,MAAM,CAAC;QACN,cAAc,EAAE,yBAAyB;QACzC,kBAAkB,EAAE,8BAA8B;KACnD,CAAC;SACD,MAAM,CAAC,qCAAqC,CAAC;SAC7C,GAAG,CAAC,CAAC,EAAE,gCAAgC,CAAC;CAC5C,CAAC,CAAC;AAIH,kBAAe,oBAAoB,CAAC"}

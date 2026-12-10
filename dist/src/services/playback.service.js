@@ -9,9 +9,10 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.PlaybackService = void 0;
+exports.PlaybackService = exports.COMPLETION_THRESHOLD_SEC = void 0;
 exports.isCoursePrivileged = isCoursePrivileged;
 exports.canPlay = canPlay;
+exports.evaluateLessonProgress = evaluateLessonProgress;
 const client_1 = require("@prisma/client");
 const playback_repository_1 = require("../repositories/playback.repository");
 const user_repository_1 = require("../repositories/user.repository");
@@ -62,6 +63,14 @@ function canPlay(input) {
         message: "برای مشاهده این درس باید در دوره ثبت نام کنید",
     };
 }
+exports.COMPLETION_THRESHOLD_SEC = 5;
+function evaluateLessonProgress(rawPositionSec, durationSec) {
+    const floored = Math.max(0, Math.floor(rawPositionSec));
+    const positionSec = durationSec > 0 ? Math.min(floored, durationSec) : floored;
+    const completed = durationSec > 0 &&
+        positionSec >= Math.max(0, durationSec - exports.COMPLETION_THRESHOLD_SEC);
+    return { positionSec, completed };
+}
 function buildBackendUrl(path) {
     const baseUrl = (process.env.BACKEND_URL || "").replace(/\/+$/, "");
     return baseUrl ? `${baseUrl}${path}` : path;
@@ -76,14 +85,11 @@ function verifyRouteTicket(token, courseId, lessonId) {
     }
     return { payload };
 }
-function authorizeLessonForTicket(lesson, courseId, ticket) {
+function checkLessonAccess(lesson, courseId, user) {
     return __awaiter(this, void 0, void 0, function* () {
         if (!lesson || lesson.section.courseId !== courseId) {
             return { status: 404, message: "درس یافت نشد" };
         }
-        const user = ticket.uid !== undefined
-            ? yield user_repository_1.UserRepository.findById(ticket.uid)
-            : null;
         const course = lesson.section.course;
         const privileged = isCoursePrivileged(course, user);
         const isEnrolled = user && !privileged && !lesson.isPreview
@@ -100,6 +106,14 @@ function authorizeLessonForTicket(lesson, courseId, ticket) {
             return { status: access.status, message: access.message };
         }
         return null;
+    });
+}
+function authorizeLessonForTicket(lesson, courseId, ticket) {
+    return __awaiter(this, void 0, void 0, function* () {
+        const user = ticket.uid !== undefined
+            ? yield user_repository_1.UserRepository.findById(ticket.uid)
+            : null;
+        return checkLessonAccess(lesson, courseId, user);
     });
 }
 class PlaybackService {
@@ -166,29 +180,9 @@ class PlaybackService {
     static createPlaybackSession(courseId, lessonId, user) {
         return __awaiter(this, void 0, void 0, function* () {
             const lesson = yield playback_repository_1.PlaybackRepository.findLessonForPlayback(lessonId);
-            if (!lesson || lesson.section.courseId !== courseId) {
-                return {
-                    status: 404,
-                    message: "درس یافت نشد",
-                };
-            }
-            const course = lesson.section.course;
-            const privileged = isCoursePrivileged(course, user);
-            const isEnrolled = user && !privileged && !lesson.isPreview
-                ? Boolean(yield user_repository_1.UserRepository.findUserCourseEnrollment(user.id, courseId))
-                : false;
-            const access = canPlay({
-                course,
-                sectionDeletedAt: lesson.section.deletedAt,
-                lesson,
-                user,
-                isEnrolled,
-            });
-            if ("status" in access) {
-                return {
-                    status: access.status,
-                    message: access.message,
-                };
+            const denial = yield checkLessonAccess(lesson, courseId, user);
+            if (denial) {
+                return denial;
             }
             const { token, expiresAt } = (0, playbackTicket_1.signPlaybackTicket)({
                 cid: courseId,
@@ -264,6 +258,22 @@ class PlaybackService {
                 status: 200,
                 key,
             };
+        });
+    }
+    /**
+     * Authorizes lesson access via canPlay, clamps/evaluates the playback
+     * position against durationSec, and upserts LessonProgress.
+     */
+    static updateLessonProgress(courseId, lessonId, user, rawPositionSec) {
+        return __awaiter(this, void 0, void 0, function* () {
+            const lesson = yield playback_repository_1.PlaybackRepository.findLessonForPlayback(lessonId);
+            const denial = yield checkLessonAccess(lesson, courseId, user);
+            if (denial) {
+                return denial;
+            }
+            const { positionSec, completed } = evaluateLessonProgress(rawPositionSec, lesson.durationSec);
+            yield playback_repository_1.PlaybackRepository.upsertLessonProgress(user.id, lessonId, positionSec, completed ? new Date() : undefined);
+            return { status: 204 };
         });
     }
 }
