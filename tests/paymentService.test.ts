@@ -78,6 +78,50 @@ describe("PaymentService.checkout", () => {
     expect(result.status).toBe(200);
     expect(result.transactionId).toBe(42);
   });
+
+  it("rejects draft, soft-deleted, invalid, or missing courses at checkout", async () => {
+    const user = { id: 7, email: "user@example.com" } as any;
+
+    expect(
+      (await PaymentService.checkout(user, ["abc"])).status,
+    ).toBe(400);
+
+    // Draft course (publishedAt: null)
+    (CourseRepository.findByIds as any).mockResolvedValueOnce([
+      { id: 1, price: 100_000, publishedAt: null, deletedAt: null },
+    ]);
+    expect(
+      (await PaymentService.checkout(user, ["1"])).status,
+    ).toBe(400);
+
+    // Soft-deleted course
+    (CourseRepository.findByIds as any).mockResolvedValueOnce([
+      {
+        id: 1,
+        price: 100_000,
+        publishedAt: new Date("2026-11-01T00:00:00Z"),
+        deletedAt: new Date("2026-12-01T00:00:00Z"),
+      },
+    ]);
+    expect(
+      (await PaymentService.checkout(user, ["1"])).status,
+    ).toBe(400);
+
+    // Missing one of two requested courses
+    (CourseRepository.findByIds as any).mockResolvedValueOnce([
+      {
+        id: 1,
+        price: 100_000,
+        publishedAt: new Date("2026-11-01T00:00:00Z"),
+        deletedAt: null,
+      },
+    ]);
+    expect(
+      (await PaymentService.checkout(user, ["1", "999"])).status,
+    ).toBe(400);
+
+    expect(zarinpal.payments.create).not.toHaveBeenCalled();
+  });
 });
 
 describe("PaymentService.verify", () => {

@@ -8,6 +8,7 @@ import courseRoutes from "./src/routes/course.routes";
 import paymentRoutes from "./src/routes/payment.routes";
 import newsletterRoutes from "./src/routes/newsletter.routes";
 import pipelineRoutes from "./src/routes/pipeline.routes";
+import authoringRoutes from "./src/routes/authoring.routes";
 import { notFoundHandler, errorHandler } from "./middleware/errorHandler";
 
 require("dotenv").config();
@@ -36,6 +37,7 @@ app.use(courseRoutes);
 app.use(paymentRoutes);
 app.use(newsletterRoutes);
 app.use(pipelineRoutes);
+app.use(authoringRoutes);
 
 // Global fallbacks (must be mounted after all routes)
 app.use(notFoundHandler);

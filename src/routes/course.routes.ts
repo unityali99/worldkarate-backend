@@ -4,16 +4,24 @@ import { PlaybackController } from "../controllers/playback.controller";
 import { authorization } from "../../middleware/authorization";
 import { optionalAuthorization } from "../../middleware/optionalAuthorization";
 import { adminAuth } from "../../middleware/adminAuth";
+import { requireAdmin } from "../../middleware/requireAdmin";
 import { validate } from "../../middleware/validate";
 import { asyncHandler } from "../../middleware/asyncHandler";
-import Course from "../../schemas/Course";
+import Course, {
+  CoursePublishSchema,
+  CourseUpdateSchema,
+} from "../../schemas/Course";
 import LessonProgressSchema from "../../schemas/LessonProgress";
 
 const router = Router();
 
 // Public course fetching
 router.get("/fetch-course", asyncHandler(CourseController.getAll));
-router.get("/fetch-course/:courseId", asyncHandler(CourseController.getById));
+router.get(
+  "/fetch-course/:courseId",
+  optionalAuthorization,
+  asyncHandler(CourseController.getById),
+);
 
 // Course outline & protected video playback ticket
 router.get(
@@ -41,13 +49,33 @@ router.put(
   asyncHandler(PlaybackController.updateProgress),
 );
 
-// Admin course management
+// Admin / Instructor course management
+router.get(
+  "/instructor/courses",
+  authorization,
+  adminAuth,
+  asyncHandler(CourseController.getManageable),
+);
 router.post(
   "/create-course",
   authorization,
   adminAuth,
   validate(Course),
   asyncHandler(CourseController.create),
+);
+router.patch(
+  "/course/:id",
+  authorization,
+  adminAuth,
+  validate(CourseUpdateSchema),
+  asyncHandler(CourseController.update),
+);
+router.post(
+  "/course/:id/publish",
+  authorization,
+  adminAuth,
+  validate(CoursePublishSchema),
+  asyncHandler(CourseController.publish),
 );
 router.delete(
   "/delete-course/:courseId",
@@ -58,7 +86,7 @@ router.delete(
 router.get(
   "/admin/fetch-course/:email",
   authorization,
-  adminAuth,
+  requireAdmin,
   asyncHandler(CourseController.getAdminCoursesByEmail),
 );
 

@@ -6,17 +6,28 @@ import { zarinpal } from "../../utils/zarinpal";
 
 export class PaymentService {
   static async checkout(user: User, rawCourseIds: string[]) {
-    if (!rawCourseIds || rawCourseIds.length === 0) {
+    if (!rawCourseIds || !Array.isArray(rawCourseIds) || rawCourseIds.length === 0) {
       return {
         status: 400 as const,
         message: "سبد خرید خالی میباشد",
       };
     }
 
-    const courseIdsAsNumber = rawCourseIds.map((id) => Number(id));
+    const parsedIds = rawCourseIds.map((id) => Number(id));
+    if (parsedIds.some((id) => !Number.isInteger(id) || id <= 0)) {
+      return {
+        status: 400 as const,
+        message: "دوره های سبد خرید نامعتبر میباشد",
+      };
+    }
+
+    const courseIdsAsNumber = [...new Set(parsedIds)];
     const courses = await CourseRepository.findByIds(courseIdsAsNumber);
 
-    if (courses.length === 0) {
+    if (
+      courses.length !== courseIdsAsNumber.length ||
+      courses.some((c) => c.deletedAt != null || c.publishedAt === null)
+    ) {
       return {
         status: 400 as const,
         message: "دوره های سبد خرید نامعتبر میباشد",

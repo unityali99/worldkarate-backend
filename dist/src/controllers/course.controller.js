@@ -11,97 +11,102 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.CourseController = void 0;
 const course_service_1 = require("../services/course.service");
+function parsePositiveInt(raw) {
+    if (!raw || !/^\d+$/.test(raw)) {
+        return null;
+    }
+    const value = Number(raw);
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
+}
 class CourseController {
     static getAll(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
-            try {
-                const courses = yield course_service_1.CourseService.getAllCourses();
-                return res.status(200).json(courses);
-            }
-            catch (error) {
-                return res
-                    .status(500)
-                    .json({ message: "خطا در سرور. لطفا به پشتیبانی پیام دهید" });
-            }
+            const styleSlug = typeof req.query.style === "string" && req.query.style.trim()
+                ? req.query.style.trim()
+                : undefined;
+            const courses = yield course_service_1.CourseService.getAllCourses(styleSlug);
+            return res.status(200).json(courses);
         });
     }
     static getById(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
-            const courseId = Number(req.params.courseId);
-            try {
-                const result = yield course_service_1.CourseService.getCourseById(courseId);
-                if (result.status !== 200) {
-                    return res
-                        .status(result.status)
-                        .json({ message: result.message })
-                        .send();
-                }
-                return res.status(200).json(result.course);
+            const courseId = parsePositiveInt(req.params.courseId);
+            if (courseId === null) {
+                return res.status(400).json({ message: "شناسه دوره نامعتبر است" });
             }
-            catch (error) {
-                return res
-                    .status(400)
-                    .json({ message: "خطا در سرور. لطفا به پشتیبانی پیام دهید" });
+            const result = yield course_service_1.CourseService.getCourseById(courseId, req.user);
+            if (result.status !== 200) {
+                return res.status(result.status).json({ message: result.message });
             }
+            return res.status(200).json(result.course);
+        });
+    }
+    static getManageable(req, res) {
+        return __awaiter(this, void 0, void 0, function* () {
+            const courses = yield course_service_1.CourseService.getManageableCourses(req.user);
+            return res.status(200).json({ courses });
         });
     }
     static create(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
-            try {
-                const result = yield course_service_1.CourseService.createCourse(req.body);
-                return res.status(200).json(result).send();
+            const result = yield course_service_1.CourseService.createCourse(req.body, req.user);
+            return res.status(200).json(result);
+        });
+    }
+    static update(req, res) {
+        return __awaiter(this, void 0, void 0, function* () {
+            const courseId = parsePositiveInt(req.params.id);
+            if (courseId === null) {
+                return res.status(400).json({ message: "شناسه دوره نامعتبر است" });
             }
-            catch (error) {
-                return res
-                    .status(500)
-                    .json({ message: "خطا در سرور. لطفا به پشتیبانی پیام دهید" })
-                    .send();
+            const result = yield course_service_1.CourseService.updateCourse(courseId, req.body, req.user);
+            if (result.status !== 200) {
+                return res.status(result.status).json({ message: result.message });
             }
+            return res.status(200).json({ course: result.course });
+        });
+    }
+    static publish(req, res) {
+        return __awaiter(this, void 0, void 0, function* () {
+            const courseId = parsePositiveInt(req.params.id);
+            if (courseId === null) {
+                return res.status(400).json({ message: "شناسه دوره نامعتبر است" });
+            }
+            const result = yield course_service_1.CourseService.setCoursePublished(courseId, req.body.published, req.user);
+            if (result.status !== 200) {
+                return res.status(result.status).json({ message: result.message });
+            }
+            return res.status(200).json({ course: result.course });
         });
     }
     static delete(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
-            try {
-                const id = Number(req.params.courseId);
-                const result = yield course_service_1.CourseService.deleteCourse(id);
-                return res.status(200).json(result);
+            const courseId = parsePositiveInt(req.params.courseId);
+            if (courseId === null) {
+                return res.status(400).json({ message: "شناسه دوره نامعتبر است" });
             }
-            catch (error) {
-                return res
-                    .status(500)
-                    .json({ message: "خطا در سرور. لطفا به پشتیبانی پیام دهید" });
+            const result = yield course_service_1.CourseService.deleteCourse(courseId, req.user);
+            if (result.status !== 200) {
+                return res.status(result.status).json({ message: result.message });
             }
+            return res.status(200).json(result);
         });
     }
     static getUserCourses(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
-            try {
-                const user = req.user || req.body.user;
-                const courses = yield course_service_1.CourseService.getUserCourses(user.id);
-                return res.status(200).json(courses);
-            }
-            catch (error) {
-                return res
-                    .status(500)
-                    .json({ message: "خطا در سرور. لطفا به پشتیبانی پیام دهید" });
-            }
+            const user = req.user || req.body.user;
+            const courses = yield course_service_1.CourseService.getUserCourses(user.id);
+            return res.status(200).json(courses);
         });
     }
     static getAdminCoursesByEmail(req, res) {
         return __awaiter(this, void 0, void 0, function* () {
-            try {
-                const email = req.params.email;
-                const result = yield course_service_1.CourseService.getAdminCoursesByEmail(email);
-                if (result.status !== 200) {
-                    return res.status(result.status).json({ message: result.message });
-                }
-                return res.status(200).json(result.courses);
+            const email = req.params.email;
+            const result = yield course_service_1.CourseService.getAdminCoursesByEmail(email);
+            if (result.status !== 200) {
+                return res.status(result.status).json({ message: result.message });
             }
-            catch (error) {
-                return res
-                    .status(500)
-                    .json({ message: "خطا در سرور. لطفا به پشتیبانی پیام دهید" });
-            }
+            return res.status(200).json(result.courses);
         });
     }
 }

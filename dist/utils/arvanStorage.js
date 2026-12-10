@@ -13,6 +13,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createPresignedGetUrl = createPresignedGetUrl;
+exports.createPresignedPutUrl = createPresignedPutUrl;
 exports.getPrivateObjectText = getPrivateObjectText;
 exports.getPrivateObjectBuffer = getPrivateObjectBuffer;
 exports.putPrivateObject = putPrivateObject;
@@ -71,38 +72,36 @@ function formatAmzDate(now) {
     const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
     return { amzDate, dateStamp: amzDate.slice(0, 8) };
 }
-/**
- * Creates a path-style AWS SigV4 pre-signed GET URL for an object in the
- * private Arvan S3 bucket.
- */
-function createPresignedGetUrl(objectKey, ttlSec, now = new Date()) {
+function buildPresignedUrl(method, objectKey, expiresIn, now, signedHeaderEntries) {
     const cfg = getStorageConfig();
-    const expiresIn = ttlSec !== undefined && Number.isInteger(ttlSec) && ttlSec > 0
-        ? ttlSec
-        : cfg.segmentUrlTtlSeconds;
     const encodedKey = encodeObjectKey(objectKey);
     const baseUrl = new URL(cfg.endpoint);
     const basePath = baseUrl.pathname.replace(/\/+$/, "");
     const canonicalUri = `${basePath}/${encodeRfc3986(cfg.bucket)}/${encodedKey}`;
     const { amzDate, dateStamp } = formatAmzDate(now);
     const credentialScope = `${dateStamp}/${cfg.region}/s3/aws4_request`;
+    const sortedHeaders = [
+        ...signedHeaderEntries.map(([k, v]) => [k.toLowerCase(), v.trim()]),
+        ["host", baseUrl.host],
+    ].sort(([a], [b]) => a.localeCompare(b));
+    const signedHeaders = sortedHeaders.map(([k]) => k).join(";");
+    const canonicalHeaders = sortedHeaders.map(([k, v]) => `${k}:${v}\n`).join("");
     const queryParams = [
         ["X-Amz-Algorithm", "AWS4-HMAC-SHA256"],
         ["X-Amz-Credential", `${cfg.accessKeyId}/${credentialScope}`],
         ["X-Amz-Date", amzDate],
         ["X-Amz-Expires", String(expiresIn)],
-        ["X-Amz-SignedHeaders", "host"],
+        ["X-Amz-SignedHeaders", signedHeaders],
     ];
     const canonicalQuery = queryParams
         .map(([k, v]) => `${encodeRfc3986(k)}=${encodeRfc3986(v)}`)
         .join("&");
-    const canonicalHeaders = `host:${baseUrl.host}\n`;
     const canonicalRequest = [
-        "GET",
+        method,
         canonicalUri,
         canonicalQuery,
         canonicalHeaders,
-        "host",
+        signedHeaders,
         "UNSIGNED-PAYLOAD",
     ].join("\n");
     const stringToSign = [
@@ -114,6 +113,27 @@ function createPresignedGetUrl(objectKey, ttlSec, now = new Date()) {
     const signingKey = deriveSigningKey(cfg.secretAccessKey, dateStamp, cfg.region);
     const signature = hmacSha256(signingKey, stringToSign).toString("hex");
     return `${baseUrl.origin}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
+}
+/**
+ * Creates a path-style AWS SigV4 pre-signed GET URL for an object in the
+ * private Arvan S3 bucket.
+ */
+function createPresignedGetUrl(objectKey, ttlSec, now = new Date()) {
+    const cfg = getStorageConfig();
+    const expiresIn = ttlSec !== undefined && Number.isInteger(ttlSec) && ttlSec > 0
+        ? ttlSec
+        : cfg.segmentUrlTtlSeconds;
+    return buildPresignedUrl("GET", objectKey, expiresIn, now, []);
+}
+/**
+ * Creates a path-style AWS SigV4 pre-signed PUT URL for uploading raw master
+ * videos directly to the private Arvan S3 bucket.
+ */
+function createPresignedPutUrl(objectKey, contentType, ttlSec = 900, now = new Date()) {
+    const expiresIn = Number.isInteger(ttlSec) && ttlSec > 0 ? ttlSec : 900;
+    return buildPresignedUrl("PUT", objectKey, expiresIn, now, [
+        ["content-type", contentType],
+    ]);
 }
 function signedPrivateRequest(method, objectKey, options) {
     return __awaiter(this, void 0, void 0, function* () {

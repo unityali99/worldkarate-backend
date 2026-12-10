@@ -13,6 +13,7 @@ const course_routes_1 = __importDefault(require("./src/routes/course.routes"));
 const payment_routes_1 = __importDefault(require("./src/routes/payment.routes"));
 const newsletter_routes_1 = __importDefault(require("./src/routes/newsletter.routes"));
 const pipeline_routes_1 = __importDefault(require("./src/routes/pipeline.routes"));
+const authoring_routes_1 = __importDefault(require("./src/routes/authoring.routes"));
 const errorHandler_1 = require("./middleware/errorHandler");
 require("dotenv").config();
 const app = (0, express_1.default)();
@@ -36,6 +37,7 @@ app.use(course_routes_1.default);
 app.use(payment_routes_1.default);
 app.use(newsletter_routes_1.default);
 app.use(pipeline_routes_1.default);
+app.use(authoring_routes_1.default);
 // Global fallbacks (must be mounted after all routes)
 app.use(errorHandler_1.notFoundHandler);
 app.use(errorHandler_1.errorHandler);

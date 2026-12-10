@@ -80,6 +80,64 @@ function formatAmzDate(now: Date): { amzDate: string; dateStamp: string } {
   return { amzDate, dateStamp: amzDate.slice(0, 8) };
 }
 
+function buildPresignedUrl(
+  method: "GET" | "PUT",
+  objectKey: string,
+  expiresIn: number,
+  now: Date,
+  signedHeaderEntries: Array<[string, string]>,
+): string {
+  const cfg = getStorageConfig();
+  const encodedKey = encodeObjectKey(objectKey);
+  const baseUrl = new URL(cfg.endpoint);
+  const basePath = baseUrl.pathname.replace(/\/+$/, "");
+  const canonicalUri = `${basePath}/${encodeRfc3986(cfg.bucket)}/${encodedKey}`;
+
+  const { amzDate, dateStamp } = formatAmzDate(now);
+  const credentialScope = `${dateStamp}/${cfg.region}/s3/aws4_request`;
+
+  const sortedHeaders = [
+    ...signedHeaderEntries.map(([k, v]) => [k.toLowerCase(), v.trim()] as [string, string]),
+    ["host", baseUrl.host] as [string, string],
+  ].sort(([a], [b]) => a.localeCompare(b));
+
+  const signedHeaders = sortedHeaders.map(([k]) => k).join(";");
+  const canonicalHeaders = sortedHeaders.map(([k, v]) => `${k}:${v}\n`).join("");
+
+  const queryParams: Array<[string, string]> = [
+    ["X-Amz-Algorithm", "AWS4-HMAC-SHA256"],
+    ["X-Amz-Credential", `${cfg.accessKeyId}/${credentialScope}`],
+    ["X-Amz-Date", amzDate],
+    ["X-Amz-Expires", String(expiresIn)],
+    ["X-Amz-SignedHeaders", signedHeaders],
+  ];
+
+  const canonicalQuery = queryParams
+    .map(([k, v]) => `${encodeRfc3986(k)}=${encodeRfc3986(v)}`)
+    .join("&");
+
+  const canonicalRequest = [
+    method,
+    canonicalUri,
+    canonicalQuery,
+    canonicalHeaders,
+    signedHeaders,
+    "UNSIGNED-PAYLOAD",
+  ].join("\n");
+
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    credentialScope,
+    sha256Hex(canonicalRequest),
+  ].join("\n");
+
+  const signingKey = deriveSigningKey(cfg.secretAccessKey, dateStamp, cfg.region);
+  const signature = hmacSha256(signingKey, stringToSign).toString("hex");
+
+  return `${baseUrl.origin}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
+}
+
 /**
  * Creates a path-style AWS SigV4 pre-signed GET URL for an object in the
  * private Arvan S3 bucket.
@@ -95,47 +153,23 @@ export function createPresignedGetUrl(
       ? ttlSec
       : cfg.segmentUrlTtlSeconds;
 
-  const encodedKey = encodeObjectKey(objectKey);
-  const baseUrl = new URL(cfg.endpoint);
-  const basePath = baseUrl.pathname.replace(/\/+$/, "");
-  const canonicalUri = `${basePath}/${encodeRfc3986(cfg.bucket)}/${encodedKey}`;
+  return buildPresignedUrl("GET", objectKey, expiresIn, now, []);
+}
 
-  const { amzDate, dateStamp } = formatAmzDate(now);
-  const credentialScope = `${dateStamp}/${cfg.region}/s3/aws4_request`;
-
-  const queryParams: Array<[string, string]> = [
-    ["X-Amz-Algorithm", "AWS4-HMAC-SHA256"],
-    ["X-Amz-Credential", `${cfg.accessKeyId}/${credentialScope}`],
-    ["X-Amz-Date", amzDate],
-    ["X-Amz-Expires", String(expiresIn)],
-    ["X-Amz-SignedHeaders", "host"],
-  ];
-
-  const canonicalQuery = queryParams
-    .map(([k, v]) => `${encodeRfc3986(k)}=${encodeRfc3986(v)}`)
-    .join("&");
-
-  const canonicalHeaders = `host:${baseUrl.host}\n`;
-  const canonicalRequest = [
-    "GET",
-    canonicalUri,
-    canonicalQuery,
-    canonicalHeaders,
-    "host",
-    "UNSIGNED-PAYLOAD",
-  ].join("\n");
-
-  const stringToSign = [
-    "AWS4-HMAC-SHA256",
-    amzDate,
-    credentialScope,
-    sha256Hex(canonicalRequest),
-  ].join("\n");
-
-  const signingKey = deriveSigningKey(cfg.secretAccessKey, dateStamp, cfg.region);
-  const signature = hmacSha256(signingKey, stringToSign).toString("hex");
-
-  return `${baseUrl.origin}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
+/**
+ * Creates a path-style AWS SigV4 pre-signed PUT URL for uploading raw master
+ * videos directly to the private Arvan S3 bucket.
+ */
+export function createPresignedPutUrl(
+  objectKey: string,
+  contentType: string,
+  ttlSec = 900,
+  now = new Date(),
+): string {
+  const expiresIn = Number.isInteger(ttlSec) && ttlSec > 0 ? ttlSec : 900;
+  return buildPresignedUrl("PUT", objectKey, expiresIn, now, [
+    ["content-type", contentType],
+  ]);
 }
 
 async function signedPrivateRequest(
